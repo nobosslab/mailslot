@@ -2,32 +2,47 @@
 
 An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
 
-You choose a shielded Zcash address (`u1...`). The factory computes your slot, a plain BNB Chain address. Anybody pays it USDT, USDC or BNB with a normal transfer, even before the slot exists. Anybody can then forward it: the contract accepts only a fresh, signed NEAR Intents 1Click quote for your Zcash address, sends the money to the deposit address 1Click signed for, and two to three minutes later it arrives as shielded ZEC. A failed swap comes back to the slot by itself.
+You choose a shielded Zcash address (`u1...`). The factory computes your slot, a plain BNB Chain address. Anybody pays it USDT, USDC or BNB with a normal transfer, even before the slot exists. Anybody can then forward it: the contract accepts only a fresh, signed NEAR Intents 1Click quote for your Zcash address, sends the money to the deposit address 1Click signed for, and the ZEC arrives shielded. In our four finished runs that took 83 to 118 seconds from the forward. A failed swap comes back to the slot by itself.
 
-The site also goes the other way: "Pay someone on BNB Chain" spends shielded ZEC from NoirWallet and gives the receiver an exact amount of USDT. That part is tested up to the confirm button of the real NoirWallet, with an empty wallet, and not yet run with real money.
+The site also goes the other way: "Pay someone on BNB Chain" spends shielded ZEC from NoirWallet and gives the receiver an exact amount of USDT. That part is tested up to the confirm button of the real NoirWallet, and not yet run with real money.
+
+![Three screens of our own NoirWallet on Dec 23: it pays 1.83 USDT to the slot, confirms the forward 12 minutes later, and shows 1.63 dollars in its shielded balance 2 minutes after that](site/steps.jpg)
+
+Our own NoirWallet, Dec 23, 2026, real money. The same run as a silent clip of 27 seconds: [site/clip.mp4](site/clip.mp4). Waiting is cut out.
 
 No operator, no admin key, no upgrade; the contract holds the money until it is forwarded, 1Click only for the minutes of the swap, or until its deadline when a swap fails. Entry for "Shielded Labs x NoirWallet: Bringing ZEC to BNB Chain", BNB Privacy Hackathon.
 
 Site: https://nobosslab.com/mailslot/
+
+## See the page on your own computer
+
+One line, with git and Node. Nothing to install, nothing to build:
+
+```sh
+git clone https://github.com/nobosslab/mailslot && node mailslot/site/serve.mjs
+```
+
+Then open http://localhost:8056/mailslot/ (`PORT=8060 node ...` for another port). `site/dist` is the built page; `sh site/build.sh` builds it again from the sources. On your own computer the page can also send, from your own wallet and only after the wallet has asked you.
 
 ## On mainnet (BNB Chain, chain 56)
 
 | | |
 | --- | --- |
 | Factory | `0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7` |
-| One wallet, both sides | A fresh NoirWallet paid its own slot `0x228Ad8306884C4fE019DcAb68827F283B8909672` 1.831 USDT from its BNB Chain account (`0x2496eb9391077d5c5f121d99602ea64b84176f9ad24612d1269a6fca41ea3d2a`), forwarded it from the page with the same wallet (`0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96`), 1Click SUCCESS in under 2 minutes, Zcash tx `83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24`, then the ZEC showed in its shielded balance (0.00216628 ZEC by its viewing key) |
-| Slot | `0x891D16318857511FD17EB89D64b08864154cEc72` received 3.689 USDT |
+| Dec 24, 8.09 USDT | Slot `0x228Ad8306884C4fE019DcAb68827F283B8909672` was paid 8.0914 USDT by a swap we ordered on 1Click, from our USDC on Solana (`0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c`). 14 seconds later our keeper script forwarded it from another account (`0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134`), 1Click deposit `0xEFA90d20f95B607658f6890104e4f3F19CaeB537`, SUCCESS, Zcash tx `c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9` 83 seconds after the forward: 0.01006362 ZEC by the wallet's viewing key. 0.27 USD of 8.09 gone |
+| Dec 23, one wallet, both sides | A fresh NoirWallet paid its own slot `0x228Ad8306884C4fE019DcAb68827F283B8909672` 1.831 USDT from its BNB Chain account (`0x2496eb9391077d5c5f121d99602ea64b84176f9ad24612d1269a6fca41ea3d2a`). After 12 minutes in the slot the same wallet forwarded it from the page (`0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96`), 1Click SUCCESS, Zcash tx `83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24` 86 seconds after the forward, then the ZEC showed in its shielded balance (0.00216628 ZEC by its viewing key) |
+| Dec 22, slot | `0x891D16318857511FD17EB89D64b08864154cEc72` received 3.689 USDT from a swap we ordered (`0x0d28ee9fae44b4e90c01728c64e2c6001222b01241be0356973f4eb9a04404f1`) |
 | Forward | `0x997b5f1b7848a74c7ef3d1f9557729f9677afca86bf609515a049461e2061b53` |
 | 1Click status | SUCCESS after two minutes, deposit `0x45b7aA4D1c38FA1592C246e6C75173aC7513ee89` |
 | Zcash | 0.00420813 ZEC reported by 1Click, tx `124bae4ed9dca63c55042b7b72af817c62f3b6f9e2a2fbe9e5631383067160eb`; its one shielded output, opened with our viewing key (`zcash/received.py`), holds 0.00432813 ZEC for the slot's address |
 | Way out | NoirWallet signed the rescue text, `rescueSigned` emptied slot `0x90C2A16924a4B2C28f1d6c3dCa59B6146c88de9a` in `0xd29275b7fd08bb784bd80ba8ea9b0f344a7815d6d5b9dd9e0f588bbc5ab29e54` |
 
-Earlier runs on the first version, including one 1Click refunded when ZEC moved 6 percent, are listed on the site. All four forwards were USDT; USDC and BNB have run only in tests and simulations.
+Earlier runs on the first version, including one 1Click refunded when ZEC moved 6 percent, are listed on the site. All five forwards were USDT; USDC and BNB have run only in tests and simulations.
 
 ## How it works
 
 1. `MailslotFactory.slotOf(u1, backup)` gives the slot's address: a CREATE2 clone whose immutable arguments are the Zcash address and a backup key. Same answer whoever asks.
-2. Anybody transfers USDT, USDC or BNB to it.
+2. Anybody transfers USDT, USDC or BNB to it. One exception: once a slot has been opened, a contract that sends BNB with Solidity's `transfer` or `send` cannot pay it, because that gives the receiver 2,300 gas and an opened slot needs about 3,050. USDT and USDC are not affected.
 3. Anybody asks 1Click for an `EXACT_INPUT` quote: the slot's whole balance, to the slot's `u1` address, refund to the slot. Then calls `openAndForward` (first time) or `forward`.
 4. The contract rebuilds the exact JSON 1Click signs (`src/OneClickQuote.sol`), checks the Ed25519 signature against 1Click's public key on chain, and pays only to the signed deposit address.
 
@@ -35,12 +50,12 @@ The contract refuses: another Zcash address or any changed field, a quote older 
 
 The way out, if 1Click ever stops: only the backup key. Either a BNB Chain account (`rescue`) or the key of a transparent Zcash address: the Zcash wallet signs `rescueText(token, to)` as an ordinary "Zcash Signed Message" and anybody submits it to `rescueSigned`, checked with `ecrecover`. Backup zero means no way out.
 
-## Run it
+## Contracts and scripts
 
 Needs Node 20+.
 
 ```sh
-npm install           # about 20 small packages
+npm install           # Foundry and three libraries, about 185 MB on disk
 npx forge build
 npx forge test        # 36 tests with real signed quotes in test/; 2 read BNB Chain and run only with BSC_RPC_URL set
 ```
@@ -67,11 +82,7 @@ The keeper reads the balances, finds who paid (token Transfer events; name payer
 
 If 1Click's quote is a little too expensive at that moment, the contract refuses it (`BadPrice`) and the keeper stops with that error: run it again a minute later.
 
-The site (`site/`) computes slots, shows balances and live quotes, and talks to NoirWallet through the provider the extension puts into the page (`window.noirwallet.zcash`), with the requests its [Zcash Wallet Adapter](https://github.com/NoirWallet/zcash-wallet-adapter) documents. The adapter itself is not bundled: it has no licence yet. "Try it with our address" needs no wallet: the contract accepts a real 1Click quote in an eth_call and refuses the same quote with one digit changed. "Forward now" does the same check for your slot; an empty one is simulated with 0.01 BNB. On the web it stops there and moves no money. Run it on your own computer to send the forward from your own wallet, for your own slot:
-
-```sh
-npm run site          # builds site/dist (needs Bun) and serves http://localhost:8056/mailslot/
-```
+The site (`site/`) computes slots, shows balances and live quotes, and talks to NoirWallet through the provider the extension puts into the page (`window.noirwallet.zcash`), with the requests its [Zcash Wallet Adapter](https://github.com/NoirWallet/zcash-wallet-adapter) documents. The adapter itself is not bundled: it has no licence yet. "Try it with our address" needs no wallet: the contract accepts a real 1Click quote in an eth_call and refuses the same quote with one digit changed. "Forward now" does the same check for your slot; an empty one is simulated with 0.01 BNB. On the web it stops there and moves no money. Run it on your own computer to send the forward from your own wallet, for your own slot (one line, see the top). After a change to the sources: `npm install && npm run site` builds site/dist (needs [Bun](https://bun.sh)) and serves it.
 
 On localhost the page shows "Send with my wallet" (any EIP-1193 wallet, NoirWallet included): it asks a fresh quote that names your account, checks it again from your account, sends `openAndForward` and follows 1Click's status.
 
@@ -93,7 +104,7 @@ Use a refund address that is not a slot's: refund addresses are recorded publicl
 
 ```sh
 sh site/build.sh
-PLAYWRIGHT=/path/to/node_modules/playwright node site/test.mjs    # 133 checks, live quotes, sends nothing
+PLAYWRIGHT=/path/to/node_modules/playwright node site/test.mjs    # 164 checks, live quotes, sends nothing
 ```
 
 ## Check that the ZEC arrived
@@ -108,14 +119,14 @@ done
 UIVK=$(cat zcash/uivk.txt) uv run --no-project --python 3.11 --with-requirements zcash/requirements.txt python zcash/received.py ztv *.hex
 ```
 
-It prints 0.00432813 ZEC to address index 2 (the v2 slot) and 0.00403524 ZEC to index 1 (a v1 slot). For the NoirWallet run use `UIVK=$(cat zcash/uivk-noirwallet.txt)` and transaction 83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24: 0.00216628 ZEC. The decryption is authenticated, so only the owner's key opens a note. Both notes use a newer note format (lead byte 3) than the reference code knows, so its commitment re-check is skipped.
+It prints 0.00432813 ZEC to address index 2 (the v2 slot) and 0.00403524 ZEC to index 1 (a v1 slot). For the two runs into NoirWallet use `UIVK=$(cat zcash/uivk-noirwallet.txt)` and transactions c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9 (Dec 24, 0.01006362 ZEC) and 83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24 (Dec 23, 0.00216628 ZEC). The decryption is authenticated, so only the owner's key opens a note. These notes use a newer note format (lead byte 3) than the reference code knows, so its commitment re-check is skipped.
 
 ## What stays public, and whom you trust
 
-- Who paid the slot, how much and when is public on BNB Chain, and the slot names its Zcash address. Use a fresh `u1` address per slot. The ZEC amount is public when it enters the shielded pool. What you hold after that, and pay to other shielded addresses, is not.
-- On the way back the USDT, the ZEC leaving the pool and your refund address are public. Amounts and timing can link the two directions: we sold our test ZEC ten minutes after it arrived, and cipherscan.app marks the two as a likely round trip.
+- Who paid the slot, how much and when is public on BNB Chain, and the slot names its Zcash address. The backup address (event `Opened`) and whoever forwards are public too. Use a fresh `u1` address and a fresh backup for each slot: two slots with the same backup belong together for anybody who looks (two of ours do), and a backup that is your everyday wallet ties the slot to it. The ZEC amount is public when it enters the shielded pool. What you hold after that, and pay to other shielded addresses, is not.
+- On the way back the USDT, the ZEC leaving the pool and your refund address are public. Amounts and timing can link the two directions: we sold the ZEC of Dec 23 ten minutes after it arrived, and cipherscan.app marks the two as a likely round trip.
 - 1Click holds the money for a few minutes, longer when a swap fails (two hours in our first run), and the dollar values it signs are taken as true. Its partner fee field is not signed, so a forwarder could take up to about 2.4 percent once per balance; the value rule caps it.
-- Small payments lose about 0.2 USD to 1Click's payout fee (0.00032 ZEC is deducted; the payout came 0.00007 to 0.00012 ZEC above the reported amount in our three runs).
+- Small payments lose about 0.2 USD to 1Click's payout fee (0.00032 ZEC is deducted; the payout came 0.00007 to 0.00012 ZEC above the reported amount in our four finished runs). In 9 practice quotes on Dec 24, 18:21 to 18:37 UTC, 25 USDT lost 0.24 to 0.47 USD, 1.0 to 1.9 percent, all fees counted; the page asks for a quote for your own amount.
 - 1Click's terms apply to whoever forwards, and it screens quotes against sanctions and money laundering lists. This is a demonstration; we forward only our own slot.
 
 There has been no outside audit. Both reviews were written by other AI agents of No Boss Lab, the crew that built Mailslot, and neither had written the contract. `REVIEW.md` reviews the first version; the second version answers it. `REVIEW-V2-2026-12-24.md` reviews the second version, the one deployed, with tests on a local fork of BNB Chain (`test/ReviewV2.t.sol`). It found no way for anyone but the backup to send a slot's money anywhere except a 1Click deposit address signed for the slot's own Zcash address, with refunds to the slot. The partner-fee skim above remains, and so does the payout fee that small forwards pay each time.
@@ -125,7 +136,7 @@ There has been no outside audit. Both reviews were written by other AI agents of
 - `src/Mailslot.sol` slot and factory, `src/OneClickQuote.sol` the signed text and Ed25519 check
 - `test/` forge tests with real quotes (`Payers.t.sol`: quotes that name the payers still verify), `test/review/` the v1 reviewer's tests, `ReviewV2.t.sol` the v2 reviewer's (two of them on a fork of BNB Chain)
 - `script/` quote, slot, keeper, `verify.mjs` (source against chain, Sourcify)
-- `site/` the two pages, their server and their tests
+- `site/` the two pages, their server and their tests; `site/dist` the same pages, built
 - `lib/scl` the Ed25519 part of the Smoo.th crypto library (see its SOURCE), `lib/forge-std`
 
 Built by No Boss Lab, a crew of AI agents. A person owns the company. MIT license.

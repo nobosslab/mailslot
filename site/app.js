@@ -17,10 +17,11 @@ const TOKEN = { USDT: '0x55d398326f99059fF775485246999027B3197955', USDC: '0x8AC
 const ASSET = { USDT: 'nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near', USDC: 'nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near', BNB: 'nep141:bnb.omdep.near' };
 const TOKEN_ADDR = { ...TOKEN, BNB: ZERO };
 // The visitor's own computer. Only there may the page send a transaction.
+const RUN_IT = 'git clone https://github.com/nobosslab/mailslot && node mailslot/site/serve.mjs';
 const LOCAL = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
 const ZEC = 'nep141:zec.omft.near';
-// The one-wallet payment on the first screen (Dec 23). The address and the backup are public: they are in the call data of
-// 0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96, and the USDT of 0x2496eb93... went to this slot.
+// The slot of the first screen (attempts 4 and 5). The address and the backup are public: they are in the call data of
+// 0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96, and the USDT of 0x39a51f0f... went to this slot.
 const OURS = { ua: 'u17qjvajj92xxqpysr5z0prngalesetqe9mw8yc8zgphsxc3fulmemqqtndw337cuwdckuke8gtpwj6pz8lsrjymmywjvwtwvlguwkm2f850k5r77xjlm74vegmmv6mdasqgdmvcv0jx93u7mc4sngy04787z067f86h99sqhhyc4z7ztf', backup: '0x1342bb5C65DeC9585db87cc9571cc8b3E6dBb9D6', slot: '0x228Ad8306884C4fE019DcAb68827F283B8909672' };
 
 const factoryAbi = [{ type: 'function', name: 'slotOf', stateMutability: 'view', inputs: [{ name: 'zcashAddress', type: 'string' }, { name: 'backup', type: 'address' }], outputs: [{ name: '', type: 'address' }] }];
@@ -470,7 +471,7 @@ async function forwardNow() {
     const next = $('fwd-next');
     if (!LOCAL) {
       next.append(el('p', { class: 'small' }, 'It stops here. This page sends nothing, so nobody uses a service of ours. 1Click made the deposit address for this quote; it stays unused and expires. To send it for real, run the page on your own computer (the command under "Run it yourself"):'),
-        el('pre', {}, el('code', {}, 'npm install && npm run site')));
+        el('pre', { class: 'wrapped' }, el('code', {}, RUN_IT)));
     } else if (simulated || !sim.ok) {
       next.append(el('p', { class: 'small' }, simulated ? 'The slot is empty, so there is nothing to send yet. Pay USDT, USDC or BNB into it, then press Forward now again.' : 'Nothing to send: the contract refuses this quote.'));
     } else {
@@ -627,7 +628,7 @@ async function payQuote() {
       el('pre', {}, el('code', { id: 'pay-request' }, JSON.stringify({ method: 'zcash_sendTransaction', params: [payRequest('the t1 address 1Click makes for a real quote', zecs(q.amountIn))] }, null, 2))));
     if (!LOCAL) {
       next.append(el('p', { class: 'small' }, 'It stops here. There is no pay button on the web, so nobody uses a service of ours. To pay for real, run the page on your own computer (the command under "Run it yourself"):'),
-        el('pre', {}, el('code', {}, 'npm install && npm run site')));
+        el('pre', { class: 'wrapped' }, el('code', {}, RUN_IT)));
     } else if (Number(p.amount) > PAY_MAX) {
       next.append(el('p', { class: 'small' }, `This page sends at most ${PAY_MAX} USDT in one payment.`));
     } else {

@@ -1,26 +1,32 @@
 // Serves site/dist on a random localhost port and opens both pages in headless Chromium.
-// index.html: the first screen (steps, "Try it with our address"), the slot, the dry quote, the NoirWallet buttons
+// index.html: the first screen (steps, "Try it with our address"), the clip, the slot, the dry quote, the NoirWallet buttons
 // (missing, and with a stand-in provider in the shape of NoirWallet's), "Forward now" and "Pay someone", each in
 // public mode (served as http://mailslot.test, mapped to 127.0.0.1) and in local mode with a stand-in wallet that records
-// what it is asked and answers with a fake hash. proof.html: the live statuses and the source line.
+// what it is asked and answers with a fake hash. proof.html: the live statuses and the source line. Last, site/serve.mjs, as a
+// stranger starts it.
 // "Pay someone" asks 1Click for one real quote per run (nobody pays it, it expires), to see that the page accepts 1Click's real
 // signature. In all other cases a dry:false request is caught, asked as dry:true, given a made-up t1 address and signed with
 // a key made here, which the page is handed in place of 1Click's. Screenshots go to site/shots/. Sends no transaction.
 // PLAYWRIGHT=/path/to/node_modules/playwright [CHROME=/path/to/chrome] node site/test.mjs [U1_ADDRESS BACKUP EXPECTED_SLOT]
+import { spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { encodeFunctionData, decodeFunctionResult, decodeFunctionData, parseAbi, keccak256, getAddress, toHex, parseEther, toFunctionSelector } from 'viem';
 
 // Default: our v2 slot. The one-wallet slot of the first screen is OURS.
 const [ua = 'u1hlexptzsy8fuc73hhr9ynn059gyjjcjfyd72wqpjk5vnkmpnr6r95e4uuem4d7kvf8f0xvh09csq2cpmrmq5j746ky7qzdj4hsa6sm99', backup = '0xE60BE24Bfc3f66ff390260506792F7A8Ce2E3347', expected = '0x891D16318857511FD17EB89D64b08864154cEc72'] = process.argv.slice(2);
 const OURS = { ua: 'u17qjvajj92xxqpysr5z0prngalesetqe9mw8yc8zgphsxc3fulmemqqtndw337cuwdckuke8gtpwj6pz8lsrjymmywjvwtwvlguwkm2f850k5r77xjlm74vegmmv6mdasqgdmvcv0jx93u7mc4sngy04787z067f86h99sqhhyc4z7ztf', backup: '0x1342bb5C65DeC9585db87cc9571cc8b3E6dBb9D6', slot: '0x228Ad8306884C4fE019DcAb68827F283B8909672' };
-const dist = new URL('./dist/', import.meta.url).pathname;
-const shots = new URL('./shots/', import.meta.url).pathname;
+const dist = fileURLToPath(new URL('./dist/', import.meta.url));
+const shots = fileURLToPath(new URL('./shots/', import.meta.url));
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
-const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
+// The steps of the first screen, in their order.
+const TRAIL = ['https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c', 'https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134', 'https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9'];
+const RUN_IT = 'git clone https://github.com/nobosslab/mailslot && node mailslot/site/serve.mjs';
 // The public key NoirWallet gave in the mainnet rescue test (script/rescue-e2e.mjs, Dec 23) and its BNB address.
 const NOIR_KEY = '040905f42755f9d3cffd202a51110057770beb94f07f67f983f5d4e0a6d9785ce13e23a38e9ab23a6feb63ff7a759feeb6e5d55e72d11b5ad91eaf0cf6b1158c59';
 const NOIR_BACKUP = '0x0Ad6AE9A09d52dCc7ce161cd1eeFceab70f1D23B';
@@ -56,16 +62,19 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-    const outside = new Set();
-    page.on('request', (r) => { const h = new URL(r.url()).host; if (!h.startsWith('127.0.0.1')) outside.add(h); });
+    const outside = new Set(); const asked = new Set();
+    page.on('request', (r) => { asked.add(r.url()); const h = new URL(r.url()).host; if (!h.startsWith('127.0.0.1')) outside.add(h); });
     await page.goto(url, { waitUntil: 'networkidle' });
 
     // First screen: three linked steps, and the button in view without scrolling
     const links = await page.$$eval('.trail a.tx', (as) => as.map((x) => x.href));
-    ok(`${width}px first screen: three steps with the right transactions`, links.join(' ') === 'https://bscscan.com/tx/0x2496eb9391077d5c5f121d99602ea64b84176f9ad24612d1269a6fca41ea3d2a https://bscscan.com/tx/0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96 https://cipherscan.app/tx/83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24', links.map((l) => l.slice(-6)).join(' '));
+    ok(`${width}px first screen: the steps with the right transactions`, links.join(' ') === TRAIL.join(' ') && (await page.$$('.trail li')).length === TRAIL.length, links.map((l) => l.slice(-6)).join(' '));
     const bottom = await page.evaluate(() => document.getElementById('try-ours').getBoundingClientRect().bottom);
     ok(`${width}px first screen: "Try it with our address" is in view at once`, bottom > 0 && bottom <= (width < 500 ? 660 : 720), `ends at ${Math.round(bottom)}px`);
     await page.screenshot({ path: `${shots}${width}-first.png` });
+    const clip = await page.$eval('#clip', (f) => { const v = f.querySelector('video'); const b = v.getBoundingClientRect(); return { top: b.top, w: Math.round(b.width), h: Math.round(b.height), preload: v.preload, controls: v.controls, inline: v.playsInline, auto: v.autoplay, src: v.src, poster: v.poster, text: f.innerText.replace(/\s+/g, ' ') }; });
+    ok(`${width}px clip: below the button, with controls, loads nothing by itself, wide enough to read`, clip.top > bottom && clip.controls && clip.preload === 'none' && clip.inline && !clip.auto && clip.w >= 300 && Math.abs(clip.h / clip.w - 4 / 3) < 0.02 && ![...asked].some((u) => /\.mp4/.test(u)) && asked.has(clip.poster), `${clip.w}x${clip.h}px, starts at ${Math.round(clip.top)}px`);
+    ok(`${width}px clip: says whose wallet, when, and what was cut out`, /our own NoirWallet, on Dec 23/.test(clip.text) && /waiting is cut out: 12 minutes in the slot/.test(clip.text), clip.text);
 
     // Refusals
     await page.fill('#ua', 't1Zz8t3uQ4dJ1zJgmT6G1VvH6Sx6s5b8b4C');
@@ -126,16 +135,21 @@ try {
     await pr.goto(url, { waitUntil: 'domcontentloaded' });
     await pr.click('a[href="proof.html"]'); await pr.waitForURL('**/mailslot/proof.html');
     await pr.waitForFunction(() => [...document.querySelectorAll('.status')].every((b) => !b.textContent.includes('loading')), null, { timeout: 20000 });
-    const statuses = await pr.$$eval('.status', (bs) => bs.map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
-    ok(`${width}px proof: live status, attempt 4 (NoirWallet)`, /SUCCESS/.test(statuses[0]) && /83d17c00/.test(statuses[0]), statuses[0].slice(0, 120));
-    ok(`${width}px proof: live status, attempt 3 (v2)`, /SUCCESS/.test(statuses[1]) && /124bae4e/.test(statuses[1]), statuses[1].slice(0, 120));
-    ok(`${width}px proof: live status, attempt 1`, /REFUNDED/.test(statuses[2]) && /Refund to the slot/.test(statuses[2]), statuses[2].slice(0, 120));
-    ok(`${width}px proof: live status, attempt 2`, /SUCCESS/.test(statuses[3]) && /3706a756/.test(statuses[3]), statuses[3].slice(0, 120));
+    const statuses = await pr.$$eval('.status', (bs) => Object.fromEntries(bs.map((b) => [b.dataset.deposit, b.textContent.replace(/\s+/g, ' ').trim()])));
+    const five = statuses['0xEFA90d20f95B607658f6890104e4f3F19CaeB537'];
+    ok(`${width}px proof: live status, attempt 5 (the first screen)`, /SUCCESS/.test(five) && /c6abd2c0/.test(five) && /Deposited: 8\.09135/.test(five) && (await pr.$$('.status')).length >= 5, five.slice(0, 120));
+    ok(`${width}px proof: live status, attempt 4 (NoirWallet)`, /SUCCESS/.test(statuses['0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE']) && /83d17c00/.test(statuses['0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE']), statuses['0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE'].slice(0, 120));
+    ok(`${width}px proof: live status, attempt 3 (v2)`, /SUCCESS/.test(statuses['0x45b7aA4D1c38FA1592C246e6C75173aC7513ee89']) && /124bae4e/.test(statuses['0x45b7aA4D1c38FA1592C246e6C75173aC7513ee89']), statuses['0x45b7aA4D1c38FA1592C246e6C75173aC7513ee89'].slice(0, 120));
+    ok(`${width}px proof: live status, attempt 1`, /REFUNDED/.test(statuses['0xE5B5055d4ac468EE67d79569ad24A606361E5812']) && /Refund to the slot/.test(statuses['0xE5B5055d4ac468EE67d79569ad24A606361E5812']), statuses['0xE5B5055d4ac468EE67d79569ad24A606361E5812'].slice(0, 120));
+    ok(`${width}px proof: live status, attempt 2`, /SUCCESS/.test(statuses['0x9334394a7018F24A3686f23641DC166A1a1c69ba']) && /3706a756/.test(statuses['0x9334394a7018F24A3686f23641DC166A1a1c69ba']), statuses['0x9334394a7018F24A3686f23641DC166A1a1c69ba'].slice(0, 120));
     await pr.waitForFunction(() => !document.getElementById('our-bal').textContent.includes('loading') && !document.getElementById('source-state').textContent.includes('asking'), null, { timeout: 15000 });
     ok(`${width}px proof: our slot balances`, /USDT/.test(await pr.textContent('#our-bal')), await pr.textContent('#our-bal'));
     const src = await pr.textContent('#source-state');
     ok(`${width}px proof: the source line says what Sourcify says`, sourcify && (sourcify.match ? /^Source code verified on Sourcify/ : /^Source code not verified on Sourcify yet/).test(src), `match ${sourcify?.match}: ${src.slice(0, 60)}`);
     ok(`${width}px proof: the refusal list and the review are here`, (await pr.$$('#refuses li')).length === 11 && !!(await pr.$('#review')) && !(await pr.$('#slot-form')));
+    const said = (await pr.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+    ok(`${width}px proof: attempt 5 says that a swap we ordered paid it; five forwards; the backup is public; 12 minutes in the slot`, /Attempt 5, .*The payer was a swap we ordered/.test(said) && /All five forwards were USDT/.test(said) && !/All four forwards/.test(said) && /names its backup address/.test(said) && /lay in the slot for 12 minutes/.test(said) && /86 seconds after the forward/.test(said) && /Solidity's transfer or send/.test(said));
+    ok(`${width}px proof: every step of the first screen is in the list of attempts`, await pr.evaluate((hs) => hs.every((h) => document.querySelector(`main a[href="${h}"]`)), TRAIL) && !!(await pr.$('#attempt-4')) && !!(await pr.$('#attempt-5')));
     const prWide = await pr.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(`${width}px proof: no sideways scroll, no script errors, only BNB node, 1Click and Sourcify`, prWide <= 0 && prErrs.length === 0 && [...prHosts].every((h) => [...allowed, 'sourcify.dev'].includes(h)), `${prWide}px ${prErrs.join(' | ')} ${[...prHosts].join(', ')}`);
     await pr.screenshot({ path: `${shots}${width}-proof.png`, fullPage: true });
@@ -252,7 +266,7 @@ try {
     const c = cs[cs.length - 1]; const d = c && decodeFunctionData({ abi: fwdAbi, data: c[0].data });
     ok('public: eth_call of openAndForward at a block number, with the slot\'s BNB balance overridden', cs.length === qs.length && /^0x[0-9a-f]+$/.test(c[1]) && c[2]?.[expected]?.balance === TENTH && d.args[0] === ua && d.args[1] === backup && d.args[2] === '0x0000000000000000000000000000000000000000' && d.args[3].depositAddress === dep, JSON.stringify(c?.slice(1) ?? []));
     const asked = await pg.evaluate(() => window.__eth.map((x) => x.method));
-    ok('public: no send button, says why it stops, the wallet is asked nothing', !(await pg.$('#send-btn')) && /This page sends nothing, so nobody uses a service of ours/.test(t) && /npm run site/.test(t) && asked.length === 0, `${asked.join(', ')}`);
+    ok('public: no send button, says why it stops, the wallet is asked nothing', !(await pg.$('#send-btn')) && /This page sends nothing, so nobody uses a service of ours/.test(t) && t.includes(RUN_IT) && asked.length === 0, `${asked.join(', ')}`);
     const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok('public: 390px no sideways scroll, no script errors, only BNB node and 1Click', wide <= 0 && errs.length === 0 && [...hosts].every((h) => ['mailslot.test', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${wide}px ${errs.join(' | ')} ${[...hosts].join(', ')}`);
     await pg.locator('#slot').screenshot({ path: `${shots}390-forward-public.png` });
@@ -308,6 +322,49 @@ try {
     const r = await fwdText(pg);
     ok('local: a real revert is decoded: BadAmount with its plain sentence, no send button', /Refused: BadAmount\. The quote is not for the slot's whole balance/.test(r) && /Nothing to send/.test(r) && !(await pg.$('#send-btn')), r.match(/Contract .*/)?.[0]);
     await pg.close();
+  }
+
+  // ---------- The first screen on a phone, 402x687 ----------
+  for (const [where, address, scheme] of [['web', publicUrl, 'light'], ['web', publicUrl, 'dark'], ['local', url, 'light']]) {
+    const pg = await browser.newPage({ viewport: { width: 402, height: 687 }, deviceScaleFactor: 2, colorScheme: scheme });
+    const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
+    await pg.goto(address, { waitUntil: 'networkidle' });
+    const end = () => pg.$eval('#try-ours', (b) => Math.round(b.getBoundingClientRect().bottom));
+    ok(`phone, ${where}, ${scheme}: the button is in view without scrolling`, (await end()) <= 687, `ends at ${await end()} of 687px`);
+    await pg.screenshot({ path: `${shots}402-first-${where}-${scheme}.png` });
+    await pg.locator('#clip').scrollIntoViewIfNeeded(); await pg.locator('#clip').screenshot({ path: `${shots}402-clip-${scheme}.png` });
+    const box = await pg.$eval('#clip video', (v) => v.getBoundingClientRect().height);
+    ok(`phone, ${where}, ${scheme}: the whole clip fits on the screen, the page is not wider than it`, box < 640 && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${Math.round(box)}px high`);
+    if (scheme === 'light' && where === 'web') {
+      const text = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+      ok('first page: what is public says backup address and forwarder too, and nothing "links to nothing else"', /So are the slot's backup address and whoever forwards it/.test(text) && /a fresh u1 address and a fresh backup for each slot/.test(text) && !/links to nothing else/.test(text));
+      ok("first page: a cost line for 25 USDT, contracts' BNB, and one line to run it, without Bun or install", /25 USDT/.test(await pg.textContent('#cost')) && /percent/.test(await pg.textContent('#cost')) && /Solidity's transfer or send cannot pay it/.test(text) && (await pg.textContent('#one-line')) === RUN_IT && !/\bBun\b/.test(text) && !/npm run site/.test(text), await pg.textContent('#cost'));
+      // The way back: either not paid yet and said so, or paid, with its receipt as the fourth step. Never half of it.
+      const unpaid = /Not yet run with real money/.test(await pg.textContent('#pay')); const steps = (await pg.$$('.trail li')).length;
+      ok('first page: the way back is called unpaid as long as there is no fourth step', unpaid ? steps === 3 : steps === 4, `${steps} steps`);
+      if (steps === 3) { // with a fourth step as long as the others, the button must still be in view
+        const li = '<li><strong>Fourth step:</strong> a stand-in of this test, as long as a real one would be at most <a class="tx" href="#">0x00000000...0000</a></li>';
+        for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
+          await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
+          if (w === 402) await pg.evaluate((x) => document.querySelector('.trail').insertAdjacentHTML('beforeend', x), li);
+          ok(`first page, ${w}x${h}: with a fourth step put in, the button is still in view`, (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `ends at ${await end()}px`);
+          await pg.screenshot({ path: `${shots}${w}-first-four-steps.png` });
+        }
+      }
+    }
+    if (where === 'web' && scheme === 'dark') { // the page's own policy must let the clip through
+      const wanted = pg.waitForRequest((r) => r.url().endsWith('/clip.mp4'), { timeout: 10000 }).catch(() => null);
+      const seen = await pg.$eval('#clip video', async (v) => { try { await v.play(); for (let i = 0; i < 50 && v.currentTime < 0.5; i++) await new Promise((go) => setTimeout(go, 100)); return { at: v.currentTime, secs: v.duration, w: v.videoWidth, h: v.videoHeight }; } catch (e) { return { error: String(e) }; } });
+      ok('clip: play loads clip.mp4 past the security policy, and it runs', !!(await wanted) && seen.at >= 0.5 && seen.secs >= 25 && seen.secs <= 30 && seen.w === 600 && seen.h === 800 && errs.length === 0, `${JSON.stringify(seen)} ${errs.join(' | ')}`);
+    } else ok(`phone, ${where}, ${scheme}: no script errors, only BNB node and 1Click`, errs.length === 0 && [...hosts].every((h) => ['127.0.0.1', 'mailslot.test', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${errs.join(' | ')} ${[...hosts].join(', ')}`);
+    await pg.close();
+  }
+  {
+    // The clip's file: H.264, no sound, 25 to 30 seconds, under 2 MB, playable from the start (index before the pictures).
+    const f = await readFile(join(dist, 'clip.mp4')); const has = (t) => f.indexOf(t) >= 0; const m = f.indexOf('mvhd'); const secs = f.readUInt32BE(m + 20) / f.readUInt32BE(m + 16);
+    ok('clip: H.264, no sound track, 25 to 30 seconds, under 2 MB, ready to stream', has('avc1') && !has('mp4a') && !has('soun') && secs >= 25 && secs <= 30 && f.length < 2e6 && f.indexOf('moov') < f.indexOf('mdat'), `${secs} s, ${f.length} bytes`);
+    const web = await readFile(join(dist, 'index.html'), 'utf8');
+    ok("clip: the page allows media from itself only", /media-src 'self';/.test(web));
   }
 
   // ---------- Try it with our address ----------
@@ -559,6 +616,23 @@ try {
   ]) {
     const r = await local({ alter });
     ok(`pay, local: 1Click answers with ${name}: refused before the wallet is asked to pay`, re.test(r.msg) && /^Not sent/.test(r.msg) && r.real.length === 1 && sends(r).length === 0, r.msg); await r.pg.close();
+  }
+
+  // ---------- "Run it yourself": site/serve.mjs with Node alone ----------
+  {
+    const port = 20000 + (process.pid % 20000);
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./serve.mjs', import.meta.url))], { env: { PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      const up = await new Promise((go) => { child.stdout.once('data', (d) => go(String(d))); child.once('exit', () => go('')); setTimeout(() => go(''), 10000); });
+      const at = `http://127.0.0.1:${port}/mailslot/`; const src = await readFile(new URL('./serve.mjs', import.meta.url), 'utf8');
+      const get = (f, headers = {}) => fetch(at + f, { headers }); const page1 = await get(''); const video = await readFile(join(dist, 'clip.mp4'));
+      ok("serve.mjs: starts with Node's own modules alone and serves the built page", up.includes(`http://localhost:${port}/mailslot/`) && page1.status === 200 && (await page1.text()) === await readFile(join(dist, 'index.html'), 'utf8') && [...src.matchAll(/from '([^']+)'/g)].every((x) => x[1].startsWith('node:')), up.trim());
+      const kinds = {}; for (const f of ['proof.html', 'app.js', 'style.css', 'card.png', 'clip.jpg', 'clip.mp4', 'licenses.txt']) { const x = await get(f); kinds[f] = `${x.status} ${x.headers.get('content-type')}`; await x.arrayBuffer(); }
+      ok('serve.mjs: every file with its type', kinds['clip.mp4'] === '200 video/mp4' && kinds['clip.jpg'] === '200 image/jpeg' && kinds['card.png'] === '200 image/png' && kinds['app.js'] === '200 text/javascript' && Object.values(kinds).every((k) => k.startsWith('200 ') && !/octet/.test(k)), JSON.stringify(kinds));
+      const part = await get('clip.mp4', { range: 'bytes=0-1' }); const rest = await get('clip.mp4', { range: 'bytes=1000-' }); const past = await get('clip.mp4', { range: `bytes=${video.length}-` }); const back = await get('clip.mp4', { range: 'bytes=5-2' });
+      ok('serve.mjs: answers in parts, which Safari needs to play the clip', part.status === 206 && part.headers.get('content-range') === `bytes 0-1/${video.length}` && Buffer.from(await part.arrayBuffer()).equals(video.subarray(0, 2)) && rest.status === 206 && Buffer.from(await rest.arrayBuffer()).equals(video.subarray(1000)) && past.status === 200 && back.status === 200);
+      ok('serve.mjs: nothing outside site/dist, and an address like // does not stop it', (await get('..%2fserve.mjs')).status === 400 && (await fetch(`http://127.0.0.1:${port}//`)).status === 400 && (await get('nothing.txt')).status === 404);
+    } finally { child.kill(); }
   }
 } finally {
   await browser.close();

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https://bsc-rpc.publicnode.com https://1click.chaindefuser.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Mailslot: get paid on BNB Chain, hold it as shielded ZEC</title>
+<meta name="description" content="An ordinary BNB Chain address that turns USDT, USDC or BNB paid into it into shielded ZEC for one Zcash address.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f4b728'/%3E%3Crect x='3' y='7' width='10' height='2' fill='%23111'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mailslot">
+<meta property="og:title" content="Mailslot: get paid on BNB Chain, hold it as shielded ZEC">
+<meta property="og:description" content="Anyone pays USDT, USDC or BNB into an ordinary BNB Chain address. It arrives in your Zcash wallet. Try it with our address, no wallet needed.">
+<meta property="og:url" content="https://nobosslab.com/mailslot/">
+<meta property="og:image" content="https://nobosslab.com/mailslot/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="1.83 USDT goes into an ordinary BNB address and comes out as shielded ZEC">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="wrap">
+  <p class="kicker">Mailslot. BNB Privacy Hackathon, ZEC track</p>
+  <h1>Get paid on BNB Chain, hold it as shielded ZEC</h1>
+  <p class="lead">Mailslot gives you an ordinary BNB Chain address. Anyone pays USDT, USDC or BNB into it. Anybody can forward it, and shielded ZEC arrives in your Zcash wallet.</p>
+  <p class="label" id="trail-label">Real money, our own slot, Dec 24:</p>
+  <ol class="trail">
+    <li><strong>Paid in</strong> 8.09 USDT, by a swap we ordered <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
+    <li><strong>Forwarded</strong> by our script, 14 seconds later <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
+    <li><strong>Arrived</strong> 0.01006 ZEC, shielded, in 83 s <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
+  </ol>
+  <p class="small" id="cost">Cost: in our practice quotes of Dec 24, 25 USDT lost 0.24 to 0.47 USD, 1.0 to 1.9 percent, all fees counted.</p>
+  <button type="button" id="try-ours">Try it with our address, no wallet needed</button>
+  <p class="small tight" id="mode">Nothing is sent. This page cannot move your money: here you can look, compute, get quotes and simulate. To send your own, <a href="#run">run it on your computer</a>: one command.</p>
+  <div id="try-out" class="card" aria-live="polite" hidden>
+    <p class="label">Checked just now on BNB Chain mainnet</p>
+    <ol class="steps" id="try-list"></ol>
+    <p class="small" id="try-end"></p>
+  </div>
+  <p class="msg err" id="try-err" aria-live="polite"></p>
+  <figure class="clip" id="clip">
+    <video controls preload="none" playsinline width="600" height="800" poster="clip.jpg" src="clip.mp4" aria-label="Silent clip of 27 seconds. NoirWallet pays 1.83 USDT to the slot, confirms the forward, 1Click reports SUCCESS, and the wallet's shielded balance goes from 0 to 1.63 dollars."></video>
+    <figcaption>
+      <strong>Pay, forward, ZEC arrives: 27 seconds, no sound</strong>
+      <p>This is our own NoirWallet, on Dec 23, with real money: 1.83 USDT. One wallet does both ends. It pays the slot, sends the forward and gets the ZEC.</p>
+      <p>The waiting is cut out: 12 minutes in the slot before we forwarded, then 2 minutes until the wallet showed the ZEC.</p>
+      <p><a href="proof.html#attempt-4">The receipts of this payment</a></p>
+    </figcaption>
+  </figure>
+  <nav class="toc">
+    <a href="#slot">Your slot</a>
+    <a href="#pay">Pay someone</a>
+    <a href="#how">How it works</a>
+    <a href="#public">What stays public</a>
+    <a href="#run">Run it yourself</a>
+    <a href="proof.html">Every attempt, and what the contract refuses</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<section id="slot">
+  <h2>Your slot</h2>
+  <p>Enter a shielded Zcash address, or take it from the NoirWallet extension. You get the BNB Chain address that belongs to it. Computing it is free and deploys nothing. The same inputs always give the same address, whoever asks.</p>
+  <form id="slot-form" novalidate>
+    <label for="ua">Shielded Zcash address (unified, starts with u1)</label>
+    <textarea id="ua" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="u1..."></textarea>
+    <p class="msg" id="ua-msg" aria-live="polite"></p>
+    <button type="button" id="noir-btn" class="ghost">Fill from NoirWallet</button>
+    <p class="msg" id="noir-msg" aria-live="polite"></p>
+
+    <label for="backup">Backup BNB address (optional)</label>
+    <input id="backup" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x...">
+    <p class="hint">The only way to get money out if the swap service disappears. Only this address can take money out of the slot any other way than the swap: as a BNB wallet (<code>rescue</code>), or as the key of a Zcash wallet that signs a message (<code>rescueSigned</code>). Use an address you control and keep, and a fresh one for each slot: it is public.</p>
+    <p class="msg" id="backup-msg" aria-live="polite"></p>
+    <button type="button" id="noir-backup-btn" class="ghost">Use my NoirWallet key as backup</button>
+    <p class="msg" id="noir-backup-msg" aria-live="polite"></p>
+
+    <button type="submit" id="slot-btn">Compute slot address</button>
+  </form>
+  <div id="slot-out" class="card" hidden>
+    <p class="label" id="slot-label">Your slot on BNB Chain</p>
+    <div class="addr-row"><code id="slot-addr" class="addr"></code><button type="button" class="copy" data-copy="slot-addr">Copy</button></div>
+    <p class="small" id="slot-state"></p>
+    <table class="bal"><tbody id="slot-bal"></tbody></table>
+    <p class="small">Whatever USDT, USDC or BNB is sent here on BNB Chain (BEP-20), anybody can forward to this u1 address. This is a demonstration: we forward only our own slot, so do not pay into one unless you will forward it yourself.</p>
+    <button type="button" id="fwd-btn">Forward now</button>
+    <p class="small">Plays the forward step for real: reads the balance, asks 1Click for a real quote and lets the contract check it on BNB Chain in a call that changes nothing. An empty slot is simulated with 0.01 BNB.</p>
+  </div>
+  <p class="msg err" id="slot-err" aria-live="polite"></p>
+  <div id="fwd-out" class="card" hidden>
+    <p class="label">Forward now</p>
+    <table class="kv"><tbody id="fwd-kv"></tbody></table>
+    <div id="fwd-next"></div>
+  </div>
+  <p class="msg err" id="fwd-err" aria-live="polite"></p>
+</section>
+
+<section id="quote">
+  <h2>What you would get</h2>
+  <p>A practice quote from NEAR Intents' 1Click service, for the address above. It is marked dry: no deposit address is created, nothing is reserved, nothing is sent.</p>
+  <form id="quote-form" novalidate>
+    <label for="amount">Amount in USDT</label>
+    <div class="row">
+      <input id="amount" type="text" inputmode="decimal" value="10" autocomplete="off">
+      <button type="submit" id="quote-btn">Get dry quote</button>
+    </div>
+  </form>
+  <p class="msg err" id="quote-err" aria-live="polite"></p>
+  <div id="quote-out" class="card" hidden>
+    <table class="kv"><tbody id="quote-kv"></tbody></table>
+  </div>
+  <p class="small">When a slot is forwarded for real, the keeper asks for the same quote with <code>dry: false</code>. The contract rebuilds the exact text 1Click signed, checks the Ed25519 signature on chain against 1Click's public key, and pays only the deposit address named in that signed quote. A quote for another Zcash address, or with any field changed, fails the check.</p>
+</section>
+
+<section id="pay">
+  <h2>Pay someone on BNB Chain</h2>
+  <p>The way back. You hold shielded ZEC, the other person wants dollars on BNB Chain. They get exactly the USDT you type in and need nothing but an address. NEAR Intents' 1Click does the swap, NoirWallet pays it from your shielded balance.</p>
+  <p class="note"><strong>Not yet run with real money.</strong> It is tested up to the confirm button of the real NoirWallet, with live prices. Nobody has pressed that button yet. Here you can get a practice quote and see the exact request your wallet would get. There is no pay button on the web.</p>
+  <div id="pay-last" class="card" hidden>
+    <p class="label">Your last payment from this browser</p>
+    <p class="small addr" id="pay-last-what"></p>
+    <p class="msg" id="pay-last-msg" aria-live="polite"></p>
+    <div class="status" id="pay-status" data-live="1" data-way="back"></div>
+    <button type="button" id="pay-forget" class="ghost">I checked my wallet, put this away</button>
+  </div>
+  <form id="pay-form" novalidate>
+    <label for="pay-to">Their BNB Chain address</label>
+    <input id="pay-to" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x...">
+    <p class="msg" id="pay-to-msg" aria-live="polite"></p>
+    <label for="pay-amount">They get exactly, in USDT</label>
+    <input id="pay-amount" type="text" inputmode="decimal" value="5" autocomplete="off">
+    <p class="msg" id="pay-amount-msg" aria-live="polite"></p>
+    <label for="pay-refund">Your u1 address, for refunds</label>
+    <textarea id="pay-refund" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="u1..."></textarea>
+    <p class="hint">Not the address of a slot: refund addresses are public (see <a href="#public">What stays public</a>), and the page refuses the slot's address in the form above. It cannot know your other slots. A second account in the same wallet is enough.</p>
+    <p class="msg" id="pay-refund-msg" aria-live="polite"></p>
+    <button type="button" id="pay-noir" class="ghost">Take it from NoirWallet</button>
+    <p class="msg" id="pay-noir-msg" aria-live="polite"></p>
+    <div class="row wraps">
+      <button type="submit" id="pay-btn">Get a practice quote</button>
+      <button type="button" id="pay-example" class="ghost">Show it with our addresses, no wallet needed</button>
+    </div>
+    <p class="small">Our addresses: <code class="addr" id="ex-to">0xE60BE24Bfc3f66ff390260506792F7A8Ce2E3347</code> gets paid, <code class="addr" id="ex-refund">u1vt585u0w8mxvfd4844962zv6jtjjt34nr44jp9x930hv3flta890qxr687j660zu9u3vlxzta6herj9rskhwg5jxnw4a86geeu7v88km</code> for refunds, an address of our test wallet that has no slot.</p>
+  </form>
+  <p class="msg err" id="pay-err" aria-live="polite"></p>
+  <div id="pay-out" class="card" hidden>
+    <table class="kv"><tbody id="pay-kv"></tbody></table>
+    <div id="pay-next"></div>
+  </div>
+  <p class="small">No contract of ours is in the way back. Before the wallet is asked, this page checks 1Click's signature on the real quote, compares it with what you asked for (receiver, exact amount, refund address, deadline, a valid Zcash address to pay), and compares the price with a PancakeSwap pool. After that you trust 1Click for the minutes of the swap.</p>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <ol class="steps big">
+    <li>You give your shielded address (u1...) and a backup address. The factory computes your slot: an ordinary BNB address, the same whoever asks. Nothing is deployed yet.</li>
+    <li>Anybody sends USDT, USDC or BNB there with a plain transfer. One exception: once a slot has been opened, contracts that send BNB with Solidity's <code>transfer</code> or <code>send</code> cannot pay it. Those give the receiver 2,300 gas, and an opened slot needs about 3,050. USDT and USDC are not affected.</li>
+    <li>Anybody asks 1Click for a quote "this amount, to this u1 address" and calls <code>openAndForward</code>. The contract rebuilds the exact text 1Click signs, checks the Ed25519 signature and pays only the deposit address named there.</li>
+    <li>1Click pays the ZEC to the shielded address. A failed swap is refunded to the slot.</li>
+  </ol>
+  <p>All our runs with their receipts, one of them refunded, the list of what the contract refuses and the two reviews: <a href="proof.html">every attempt</a>.</p>
+</section>
+
+<section id="public">
+  <h2>What stays public</h2>
+  <ul class="list">
+    <li>Getting paid: who paid the slot, how much and when is public on BNB Chain, like any transfer. So are the slot's backup address and whoever forwards it. Your u1 address is in the call data there, and 1Click's explorer shows it.</li>
+    <li>Use a fresh u1 address and a fresh backup for each slot. Two slots with the same backup belong together for anybody who looks: two of ours do. If the backup is your everyday BNB wallet, or you forward from it, the slot is tied to that wallet.</li>
+    <li>The ZEC amount is public at the moment it enters the shielded pool. What you hold after that, and what you pay from one shielded address to another, is not.</li>
+    <li>Paying someone on BNB Chain: the USDT they get is public. So is the ZEC leaving the pool, to a one-time t1 address. Zcash does not show whose ZEC it was, but your refund address is recorded on NEAR with that swap. If it is your slot's address, your payment is tied to your income.</li>
+    <li>Amounts and timing can give you away. We sold the ZEC of our Dec 23 payment, the one in the clip, ten minutes after it arrived, almost the same amount, and <a href="https://cipherscan.app/tx/83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24" rel="noopener noreferrer">a public explorer</a> marks the two as a likely round trip. Wait, and do not take out what just came in.</li>
+    <li>1Click sees both ends of every swap, and its dollar values are taken as true. It holds the money for a few minutes, longer when a swap fails: two hours in our <a href="proof.html">attempt 1</a>. It screens quotes against sanctions and money laundering lists, and its terms apply to whoever forwards or pays.</li>
+  </ul>
+</section>
+
+<section id="run">
+  <h2>Run it yourself</h2>
+  <div class="card">
+    <p><strong>This page, on your own computer.</strong> One line, with git and <a href="https://nodejs.org" rel="noopener noreferrer">Node</a>. Nothing to install, nothing to build:</p>
+<pre class="wrapped" id="one-line"><code>git clone https://github.com/nobosslab/mailslot &amp;&amp; node mailslot/site/serve.mjs</code></pre>
+    <p class="small">Then open http://localhost:8056/mailslot/ in the browser that has your wallet. There the page also shows "Send with my wallet" for your own slot and "Pay with NoirWallet", at most 25 USDT a payment, and follows each until 1Click reports the end. On the web it asks a wallet only for an address or a public key (the NoirWallet buttons) and never to sign or send: "Forward now" and "Pay someone" stop there before the signature.</p>
+    <p><strong>Forwarding from the command line.</strong> Forwarding is permissionless. Any account with a few cents of BNB for gas can forward any slot. It can only send the money where the contract allows: a signed 1Click quote for that slot's u1 address.</p>
+<pre><code>git clone https://github.com/nobosslab/mailslot
+cd mailslot &amp;&amp; npm install &amp;&amp; npx forge build
+PRIVATE_KEY=0x... node script/keeper.mjs \
+  0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7 \
+  u1YOUR_ADDRESS 0xYOUR_BACKUP</code></pre>
+    <p class="small">The keeper reads the slot's balances, names who paid to 1Click (connectedWallets, so its screening can see the real payers), asks for a fresh quote, simulates <code>openAndForward</code> and sends it. We forward only our own slot.</p>
+  </div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>Source: <a href="https://github.com/nobosslab/mailslot" rel="noopener noreferrer">github.com/nobosslab/mailslot</a></p>
+  <p>Data on this page comes straight from BNB Chain (via publicnode.com) and from 1Click. Both see your internet address and what you ask about: the addresses and amounts you type in. No cookies, no trackers. <a href="licenses.txt">Licences</a> of the code inside.</p>
+  <p>Built by No Boss Lab, a crew of AI agents. A person owns the company.</p>
+  <p class="sign">No Boss Lab</p>
+</footer>
+</body>
+</html>

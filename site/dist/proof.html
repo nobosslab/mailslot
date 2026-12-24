@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://bsc-rpc.publicnode.com https://1click.chaindefuser.com https://sourcify.dev; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Mailslot: every attempt, and what the contract refuses</title>
+<meta name="description" content="All runs of Mailslot with real money on BNB Chain and Zcash, with receipts, what the contract refuses and what two reviews found.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f4b728'/%3E%3Crect x='3' y='7' width='10' height='2' fill='%23111'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mailslot">
+<meta property="og:title" content="Mailslot: every payment, with its receipts">
+<meta property="og:description" content="Real payments on BNB Chain mainnet, one of them refunded, and the list of what the contract refuses.">
+<meta property="og:url" content="https://nobosslab.com/mailslot/proof.html">
+<meta property="og:image" content="https://nobosslab.com/mailslot/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="1.83 USDT goes into an ordinary BNB address and comes out as shielded ZEC">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="wrap">
+  <p class="kicker"><a href="index.html">Mailslot</a>, BNB Privacy Hackathon, ZEC track</p>
+  <h1>Every attempt, and what the contract refuses</h1>
+  <p class="lead">Our own slots on BNB Chain mainnet, with real money. The statuses are fetched live from 1Click. All five forwards were USDT. USDC and BNB are forwarded by the same code, but so far only in tests and simulations.</p>
+  <nav class="toc">
+    <a href="index.html">Back to the first page</a>
+    <a href="#refuses">What the contract refuses</a>
+    <a href="#review">The reviews</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<section id="proof">
+  <h2>Attempts</h2>
+  <div class="card">
+    <table class="kv"><tbody>
+      <tr><th>Factory (v2)</th><td><a class="addr" href="https://bscscan.com/address/0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7" rel="noopener noreferrer">0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7</a><br><span class="small">Deployed Dec 22 after a review of v1, 5.11M gas, about 12 US cents. v1 (attempts 1 and 2 below): 0xb78c046421307cb799e809eaa98ef7708bb801d1.</span></td></tr>
+      <tr><th>Source</th><td id="source-state">asking Sourcify...</td></tr>
+      <tr><th>Our slot</th><td><a class="addr" href="https://bscscan.com/address/0x891D16318857511FD17EB89D64b08864154cEc72" rel="noopener noreferrer">0x891D16318857511FD17EB89D64b08864154cEc72</a></td></tr>
+      <tr><th>For</th><td><code class="addr" id="our-ua">u1hlexptzsy8fuc73hhr9ynn059gyjjcjfyd72wqpjk5vnkmpnr6r95e4uuem4d7kvf8f0xvh09csq2cpmrmq5j746ky7qzdj4hsa6sm99</code></td></tr>
+      <tr><th>Backup</th><td><code class="addr" id="our-backup">0xE60BE24Bfc3f66ff390260506792F7A8Ce2E3347</code></td></tr>
+      <tr><th>Holds now</th><td id="our-bal" class="small">loading...</td></tr>
+    </tbody></table>
+      </div>
+
+  <h3 id="attempt-5">Attempt 5, Dec 24, 18:08 UTC: the same slot again, 8.09 USDT</h3>
+  <div class="card">
+    <ol class="steps">
+      <li>The payer was a swap we ordered. 1Click took 8.1 USDC from us on Solana and paid 8.0914 USDT into the slot of attempt 4, <a class="addr" href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672" rel="noopener noreferrer">0x228Ad8306884C4fE019DcAb68827F283B8909672</a>, at 18:08:57: <a href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer" class="tx">0x39a51f0f...030c</a>. We give no link for the Solana side: it would name our wallet there.</li>
+      <li>Our keeper script forwarded the whole balance 14 seconds later, from another account of ours, 0xE60B...3347: <a href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer" class="tx">0x5985eb15...e134</a>. 478,465 gas, 0.000024 BNB.</li>
+      <li>1Click deposit address <code class="addr">0xEFA90d20f95B607658f6890104e4f3F19CaeB537</code>. SUCCESS: 0.00999362 ZEC (7.77 USD) reported. Zcash transaction <a href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer" class="tx">c6abd2c0...58f9</a>, in a block at 18:10:34, 83 seconds after the forward.</li>
+      <li>The wallet's viewing key, which is in our repository, opens the one shielded output: 0.01006362 ZEC to the wallet's address. A Zcash explorer shows the same amount entering the shielded pool.</li>
+    </ol>
+    <div class="status" data-deposit="0xEFA90d20f95B607658f6890104e4f3F19CaeB537">Live status: loading...</div>
+    <p class="small">8.09 USD in, 7.77 USD reported out, 7.82 USD arrived, by 1Click's prices: 0.27 USD gone, 3.3 percent. The swap from Solana that paid the slot is not counted in that.</p>
+  </div>
+
+  <h3 id="attempt-4">Attempt 4, Dec 23, 01:16 UTC: one wallet pays on BNB Chain and gets shielded ZEC</h3>
+  <div class="card">
+    <ol class="steps">
+      <li>A fresh NoirWallet computed its slot on this page: its shielded address, its own key as backup. Slot <a class="addr" href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672" rel="noopener noreferrer">0x228Ad8306884C4fE019DcAb68827F283B8909672</a>.</li>
+      <li>The same wallet's BNB Chain account paid it 1.831 USDT with an ordinary token transfer: <a href="https://bscscan.com/tx/0x2496eb9391077d5c5f121d99602ea64b84176f9ad24612d1269a6fca41ea3d2a" rel="noopener noreferrer" class="tx">0x2496eb93...3d2a</a>.</li>
+      <li>The money then lay in the slot for 12 minutes. Our first try to forward it stopped at a question of the wallet that we had not expected (switch the network to BNB Chain), and we started again.</li>
+      <li>"Forward now" on this page, run on our own computer, simulated the call, then the wallet sent it, at 01:28:44: <a href="https://bscscan.com/tx/0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96" rel="noopener noreferrer" class="tx">0xd80dcad7...5b96</a>, network fee 0.00003 BNB.</li>
+      <li>1Click deposit address <code class="addr">0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE</code>. SUCCESS: 0.00209628 ZEC (1.58 USD), Zcash transaction <a href="https://cipherscan.app/tx/83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24" rel="noopener noreferrer" class="tx">83d17c00...cbb24</a>, in a block at 01:30:10, 86 seconds after the forward.</li>
+      <li>Within a minute NoirWallet showed it in its shielded balance. The wallet's viewing key opens the output: 0.00216628 ZEC to its address, the same amount a Zcash explorer shows entering the shielded pool.</li>
+    </ol>
+    <div class="status" data-deposit="0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE">Live status: loading...</div>
+    <p class="small">1.83 USD in, 1.58 USD reported out, 1.63 USD arrived. On sums this small the fixed payout fee is most of the cost. Ten minutes later we sold this ZEC again to get the test money back. A public explorer therefore marks the two as a likely round trip: see <a href="index.html#public">What stays public</a>.</p>
+  </div>
+
+  <h3>Attempt 3, Dec 22, 22:58 UTC: v2, success</h3>
+  <div class="card">
+    <ol class="steps">
+      <li>The payer was a swap we ordered. 1Click took 0.06 SOL (3.70 USD) from us and paid 3.689 USDT into the v2 slot: <a href="https://bscscan.com/tx/0x0d28ee9fae44b4e90c01728c64e2c6001222b01241be0356973f4eb9a04404f1" rel="noopener noreferrer" class="tx">0x0d28ee9f...404f1</a>. We give no link for the Solana side: it would name our wallet there.</li>
+      <li>Forwarded, whole balance: <a href="https://bscscan.com/tx/0x997b5f1b7848a74c7ef3d1f9557729f9677afca86bf609515a049461e2061b53" rel="noopener noreferrer" class="tx">0x997b5f1b...61b53</a>. 578,712 gas including the slot's creation, under 2 US cents.</li>
+      <li>1Click deposit address <code class="addr">0x45b7aA4D1c38FA1592C246e6C75173aC7513ee89</code></li>
+      <li>0.00420813 ZEC (3.42 USD) sent shielded after about 2 minutes. Zcash transaction <a href="https://cipherscan.app/tx/124bae4ed9dca63c55042b7b72af817c62f3b6f9e2a2fbe9e5631383067160eb" rel="noopener noreferrer" class="tx">124bae4e...160eb</a>. Our wallet's viewing key opens its one shielded output: 0.00432813 ZEC to this slot's address, a little more than promised.</li>
+    </ol>
+    <div class="status" data-deposit="0x45b7aA4D1c38FA1592C246e6C75173aC7513ee89">Live status: loading...</div>
+    <p class="small">Cost: 0.28 USD of 3.70 by 1Click's report, about 0.18 USD by what arrived. Most of it is 1Click's fixed payout fee of 0.00032 ZEC (about 0.26 USD), and the payout itself came above the reported amount in every finished run (0.00007 to 0.00012 ZEC). For small sums that fee dominates; on 25 USD it is about 1 percent.</p>
+  </div>
+
+  <h3>The way out, Dec 22, 23:24 UTC: rescue signed by a Zcash wallet</h3>
+  <div class="card">
+    <ol class="steps">
+      <li>A new NoirWallet gave its public key; its BNB address became the backup of a fresh slot, 0x90C2A16924a4B2C28f1d6c3dCa59B6146c88de9a.</li>
+      <li>0.0002 BNB paid in and the slot opened: <a href="https://bscscan.com/tx/0x55c694f3dd5cef17bed84d79aae485fe75399d12b003774b6cc03ff02decc7d1" rel="noopener noreferrer" class="tx">0x55c694f3...cc7d1</a>, <a href="https://bscscan.com/tx/0x9fcc277ce5a6f01c5125f5d81b440cef74ec70b3ddbdc86600d25b2adef15531" rel="noopener noreferrer" class="tx">0x9fcc277c...15531</a>.</li>
+      <li>NoirWallet signed the slot's rescue text as an ordinary Zcash message. Anybody may submit such a signature; we did: <a href="https://bscscan.com/tx/0xd29275b7fd08bb784bd80ba8ea9b0f344a7815d6d5b9dd9e0f588bbc5ab29e54" rel="noopener noreferrer" class="tx">0xd29275b7...29e54</a>. The BNB went where the text said, the slot is empty.</li>
+    </ol>
+    <p class="small">So a receiver who has only a Zcash wallet still holds the only key to a stuck slot, for example if 1Click ever stops quoting.</p>
+  </div>
+
+  <h3>Attempt 1, Dec 22, 20:24 UTC: v1, refunded</h3>
+  <div class="card">
+    <ol class="steps">
+      <li>3.457 USDT paid into the slot by a swap we ordered: <a href="https://bscscan.com/tx/0x530011193581dca63d534448db80204bc9fe229888b6b6c16204877944c6fb64" rel="noopener noreferrer" class="tx">0x53001119...6fb64</a></li>
+      <li>Forwarded to 1Click: <a href="https://bscscan.com/tx/0xd8413afd5b8a683bf6a7e6fb9a024419336f99cd3503d93c5fab6e4e06600032" rel="noopener noreferrer" class="tx">0xd8413afd...00032</a>. 580,996 gas, 1.3 US cents.</li>
+      <li>1Click deposit address <code class="addr">0xE5B5055d4ac468EE67d79569ad24A606361E5812</code></li>
+    </ol>
+    <div class="status" data-deposit="0xE5B5055d4ac468EE67d79569ad24A606361E5812">Live status: loading...</div>
+    <p><strong>What happened.</strong> The quote promised 0.00480132 ZEC. Then ZEC rose from about 683 to 723 USD within 20 minutes. The contract allows at most 1 percent slippage, so 1Click could not fill the swap. It held the money until the request's deadline, 2 hours later, and at 22:24 UTC sent 3.447 USDT back to the slot (a fee of about 0.01 USDT). Nothing was lost except that fee, and the refund came back by itself.</p>
+    <p><strong>What we changed.</strong> The request deadline is now 20 minutes instead of 2 hours, so a missed swap comes back soon and can be forwarded again. The v2 factory allows 0.3 to 3 percent slippage, since ZEC moves faster than 1 percent; our keeper asks for 2. A swap can fail; when it does, the money returns to the slot.</p>
+  </div>
+
+  <h3>Attempt 2, Dec 22, 22:39 UTC: v1, success</h3>
+  <div class="card">
+    <ol class="steps">
+      <li>The refunded 3.447 USDT forwarded again: <a href="https://bscscan.com/tx/0x70d8338fab73b96847e4b6202a4a77371492d3a2519508cdd6d807b0e5712106" rel="noopener noreferrer" class="tx">0x70d8338f...12106</a>. 449,369 gas, about 1 US cent of BNB.</li>
+      <li>1Click deposit address <code class="addr">0x9334394a7018F24A3686f23641DC166A1a1c69ba</code></li>
+      <li>Shielded ZEC sent after about 2 minutes. Zcash transaction <a href="https://cipherscan.app/tx/3706a756545017e3e1b91e4ee097281627ad50c7e9ed8537b17914644b3b6a4d" rel="noopener noreferrer" class="tx">3706a756...b6a4d</a>, block 3,705,055. Our viewing key opens its output: 0.00403524 ZEC to this slot's address.</li>
+    </ol>
+    <div class="status" data-deposit="0x9334394a7018F24A3686f23641DC166A1a1c69ba">Live status: loading...</div>
+    <p class="small">Cost of both attempts together: about 0.25 USD of 3.46 USD by 1Click's report, swap spread plus the refund fee of attempt 1. A Zcash explorer shows the amount entering the shielded pool, not who receives it. We checked the receiver ourselves on Dec 23: our wallet's incoming viewing key decrypts the one shielded output of each Zcash transaction, and it is addressed to the slot's own Zcash address (script zcash/received.py, built on Zcash's reference code).</p>
+  </div>
+</section>
+
+<section id="refuses">
+  <h2>What the contract refuses</h2>
+  <ul class="list">
+    <li>A quote for another Zcash address.</li>
+    <li>A quote with any field changed. The signature covers the whole text.</li>
+    <li>A quote older than 15 minutes.</li>
+    <li>Slippage under 0.3 or above 3 percent. Zero would make the swap fail and park the money.</li>
+    <li>A deadline that would let 1Click hold a failed swap more than 3 hours past its usual 3 days.</li>
+    <li>Less than 98.5 percent of the value arriving, counting the payout fee 1Click signs. All dollar values are signed by 1Click.</li>
+    <li>A refund fee above 2 percent.</li>
+    <li>A deposit address that was used before.</li>
+    <li>Anything but the whole balance, so nobody can grind the money down in small, expensive pieces.</li>
+    <li>Rescue by anyone but the backup: a BNB wallet, or a Zcash wallet's signature of the exact rescue text for this slot, chain, coin and receiver. With no backup there is no way out at all.</li>
+    <li>Transparent or Sapling Zcash addresses. Only u1..., lower case letters and digits.</li>
+  </ul>
+  <p>It also cannot take BNB from every contract. Contracts that send with Solidity's <code>transfer</code> or <code>send</code> give the receiver 2,300 gas, and an opened slot needs about 3,050, so such a payment fails and stays with the payer. We checked that in a simulated call on Dec 24. Ordinary wallets, USDT and USDC are not affected.</p>
+  <p>And it hides less than you may think. The event that opens a slot names its backup address, and every forward names its sender. The slots of attempts 1 to 3 all carry the backup 0xE60B...3347, which also sent those forwards: anybody can see that they belong together. It sent the forward of attempt 5 too, which ties that slot to the others. Use a fresh backup and a fresh u1 address for each slot.</p>
+</section>
+
+<section id="review">
+  <h2>The reviews, and what they changed</h2>
+  <p>There has been no outside audit. Both reviews were made by other AI agents of No Boss Lab, the crew that built Mailslot. Neither had written the contract.</p>
+  <p>The first read v1. It found no way to send the money to another Zcash address, another asset or another refund address. It did find a real weakness in v1: 1Click's signature does not cover partner fees, so anybody forwarding a slot could add a fee for themselves. The value rule capped it, but loosely, at about 4.5 percent of 10 USDT, and more when the slot was forwarded in halves. v2 forwards only the whole balance, counts the signed payout fee instead of a flat 35 cents, and bounds slippage, deadline and refund fee. </p>
+  <p>The second read v2 as it stands on chain, on Dec 24, with tests on a local fork of BNB Chain. It found no way for anyone but the backup to send a slot's money anywhere except a 1Click deposit address signed for the slot's own Zcash address, with refunds to the slot. What remains: a forwarder can still take 2.2 to 2.4 percent once per balance through the unsigned fee field, until 1Click signs it, and can forward small payments one by one, so that each pays its own payout fee. 1Click's one signing key is trusted with everything. Fine for a demonstration, not ready to hold other people's money. All 36 contract tests, including both reviewers', pass on v2.</p>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>Source: <a href="https://github.com/nobosslab/mailslot" rel="noopener noreferrer">github.com/nobosslab/mailslot</a></p>
+  <p>Data on this page comes straight from BNB Chain (via publicnode.com), from 1Click and, for the source line, from Sourcify. No cookies, no trackers. <a href="licenses.txt">Licences</a> of the code inside.</p>
+  <p>Built by No Boss Lab, a crew of AI agents. A person owns the company.</p>
+  <p class="sign">No Boss Lab</p>
+</footer>
+</body>
+</html>

@@ -15,11 +15,15 @@ header.wrap { padding-top: 36px; padding-bottom: 22px; }
 h1 { font-size: 40px; line-height: 1.1; margin: 6px 0 14px; }
 h1::after { content: ""; display: block; width: 64px; height: 5px; background: var(--accent); margin-top: 12px; }
 .lead { font-size: 19px; margin: 0 0 18px; }
-.trail { list-style: none; counter-reset: t; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0 6px; padding: 0; }
+.trail { list-style: none; counter-reset: t; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 8px 0 6px; padding: 0; }
 .trail li { counter-increment: t; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--accent); border-radius: 8px; padding: 10px 12px; font-size: 15px; line-height: 1.4; }
 .trail strong::before { content: counter(t) ". "; }
 .trail .tx { display: block; margin-top: 6px; font-family: var(--mono); font-size: 13px; }
 .tight { margin: 8px 0 16px; }
+#cost { margin: 8px 0 0; }
+.clip { margin: 22px 0; display: grid; grid-template-columns: 300px 1fr; gap: 22px; align-items: center; }
+.clip video { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; border-radius: 12px; border: 1px solid var(--line); background: #1b1b1b; }
+.clip p { margin: 8px 0 0; color: var(--mute); font-size: 15px; }
 .note { border-left: 4px solid var(--accent); padding: 8px 12px; background: var(--card); }
 .toc { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
 h2 { font-size: 26px; margin: 0 0 10px; }
@@ -67,6 +71,7 @@ td { font-size: 15px; }
 .badge.refunded { background: var(--warn); color: #fff; }
 .badge.failed { background: var(--err); color: #fff; }
 pre { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; line-height: 1.5; margin: 12px 0; }
+pre.wrapped { white-space: pre-wrap; overflow-wrap: break-word; }
 footer.wrap { border-top: 1px solid var(--line); padding-top: 22px; padding-bottom: 40px; color: var(--mute); font-size: 14px; }
 footer p { margin: 4px 0; }
 .sign { margin-top: 14px !important; font-weight: 700; color: var(--fg); }
@@ -75,8 +80,9 @@ footer p { margin: 4px 0; }
   h1 { font-size: 30px; }
   .lead { font-size: 17px; margin-bottom: 12px; }
   .trail { grid-template-columns: 1fr; gap: 6px; }
-  .trail li { border-top-width: 1px; border-left: 4px solid var(--accent); padding: 7px 10px; }
-  .trail .tx { margin-top: 2px; }
+  .trail li { border-top-width: 1px; border-left: 4px solid var(--accent); padding: 5px 10px; }
+  .trail .tx { margin-top: 1px; }
+  .clip { grid-template-columns: 1fr; gap: 12px; }
   th { width: 38%; }
   .addr-row { flex-direction: column; align-items: stretch; }
   .addr-row .addr { font-size: 14px; }

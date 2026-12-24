@@ -1,6 +1,6 @@
 #!/bin/sh
-# Builds the demo pages into site/dist: index.html, proof.html, style.css, app.js with viem bundled in, and
-# licenses.txt, the licences of everything that went into app.js. All paths are relative.
+# Builds the demo pages into site/dist: index.html, proof.html, style.css, the pictures and the clip, app.js with viem
+# bundled in, and licenses.txt, the licences of everything that went into app.js. All paths are relative.
 # Needs bun and the project's node_modules (npm install in the project folder).
 set -eu
 command -v bun >/dev/null 2>&1 || { echo "site/build.sh needs Bun to bundle the page, and it is not installed. Get it from https://bun.sh (curl -fsSL https://bun.sh/install | bash), then run this again." >&2; exit 1; }
@@ -20,7 +20,7 @@ for (const d of [...dirs].sort()) {
 }
 writeFileSync("site/dist/licenses.txt", out);')
 rm "$here/dist/app.js.map"
-cp "$here/index.html" "$here/proof.html" "$here/style.css" "$here/dist/"
+cp "$here/index.html" "$here/proof.html" "$here/style.css" "$here/card.png" "$here/clip.mp4" "$here/clip.jpg" "$here/dist/"
 chmod 644 "$here"/dist/*
 ls -l "$here/dist"
 printf 'app.js gzip: %s bytes\n' "$(gzip -9c "$here/dist/app.js" | wc -c | tr -d ' ')"
