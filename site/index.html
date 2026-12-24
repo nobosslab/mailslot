@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https://bsc-rpc.publicnode.com https://1click.chaindefuser.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Mailslot: get paid on BNB Chain, hold it as shielded ZEC</title>
+<title>Mailslot: get paid on BNB Chain, hold shielded ZEC, pay out USDT</title>
 <meta name="description" content="An ordinary BNB Chain address that turns USDT, USDC or BNB paid into it into shielded ZEC for one Zcash address.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f4b728'/%3E%3Crect x='3' y='7' width='10' height='2' fill='%23111'/%3E%3C/svg%3E">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mailslot">
-<meta property="og:title" content="Mailslot: get paid on BNB Chain, hold it as shielded ZEC">
+<meta property="og:title" content="Mailslot: get paid on BNB Chain, hold shielded ZEC, pay out USDT">
 <meta property="og:description" content="Anyone pays USDT, USDC or BNB into an ordinary BNB Chain address. It arrives in your Zcash wallet. Try it with our address, no wallet needed.">
 <meta property="og:url" content="https://nobosslab.com/mailslot/">
 <meta property="og:image" content="https://nobosslab.com/mailslot/card.png">
@@ -25,13 +25,14 @@
 <body>
 <header class="wrap">
   <p class="kicker">Mailslot. BNB Privacy Hackathon, ZEC track</p>
-  <h1>Get paid on BNB Chain, hold it as shielded ZEC</h1>
+  <h1>Get paid on BNB Chain, hold shielded ZEC, pay out USDT</h1>
   <p class="lead">Mailslot gives you an ordinary BNB Chain address. Anyone pays USDT, USDC or BNB into it. Anybody can forward it, and shielded ZEC arrives in your Zcash wallet.</p>
-  <p class="label" id="trail-label">Real money, our own slot, Dec 24:</p>
+  <p class="label" id="trail-label">Real money, there and back, Dec 24:</p>
   <ol class="trail">
     <li><strong>Paid in</strong> 8.09 USDT, by a swap we ordered <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
     <li><strong>Forwarded</strong> by our script, 14 seconds later <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
     <li><strong>Arrived</strong> 0.01006 ZEC, shielded, in 83 s <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
+    <li><strong>Paid out</strong> exactly 5 USDT, from shielded ZEC <a class="tx" href="https://bscscan.com/tx/0xd445b43701a8970abc5e7aba6b0d4910e9c159e2329fc7151d1564328cebaeca" rel="noopener noreferrer">0xd445b437...aeca</a></li>
   </ol>
   <p class="small" id="cost">Cost: in our practice quotes of Dec 24, 25 USDT lost 0.24 to 0.47 USD, 1.0 to 1.9 percent, all fees counted.</p>
   <button type="button" id="try-ours">Try it with our address, no wallet needed</button>
@@ -48,7 +49,7 @@
       <strong>Pay, forward, ZEC arrives: 27 seconds, no sound</strong>
       <p>This is our own NoirWallet, on Dec 23, with real money: 1.83 USDT. One wallet does both ends. It pays the slot, sends the forward and gets the ZEC.</p>
       <p>The waiting is cut out: 12 minutes in the slot before we forwarded, then 2 minutes until the wallet showed the ZEC.</p>
-      <p><a href="proof.html#attempt-4">The receipts of this payment</a></p>
+      <p><a href="proof.html#attempt-4">The receipts of this payment</a>. <a href="https://nobosslab.com/mailslot/film.mp4" rel="noopener noreferrer">The whole film</a>, with sound and the way back: under two minutes.</p>
     </figcaption>
   </figure>
   <nav class="toc">
@@ -120,7 +121,7 @@
 <section id="pay">
   <h2>Pay someone on BNB Chain</h2>
   <p>The way back. You hold shielded ZEC, the other person wants dollars on BNB Chain. They get exactly the USDT you type in and need nothing but an address. NEAR Intents' 1Click does the swap, NoirWallet pays it from your shielded balance.</p>
-  <p class="note"><strong>Not yet run with real money.</strong> It is tested up to the confirm button of the real NoirWallet, with live prices. Nobody has pressed that button yet. Here you can get a practice quote and see the exact request your wallet would get. There is no pay button on the web.</p>
+  <p class="note"><strong>Run with real money on Dec 24, once.</strong> Our NoirWallet paid 0.00641615 ZEC from its shielded balance, and 3 minutes later a new BNB Chain address got exactly 5 USDT: <a href="proof.html#way-back">the receipts</a>. Here you can get a practice quote and see the exact request your wallet would get. There is no pay button on the web.</p>
   <div id="pay-last" class="card" hidden>
     <p class="label">Your last payment from this browser</p>
     <p class="small addr" id="pay-last-what"></p>
@@ -173,7 +174,7 @@
     <li>Use a fresh u1 address and a fresh backup for each slot. Two slots with the same backup belong together for anybody who looks: two of ours do. If the backup is your everyday BNB wallet, or you forward from it, the slot is tied to that wallet.</li>
     <li>The ZEC amount is public at the moment it enters the shielded pool. What you hold after that, and what you pay from one shielded address to another, is not.</li>
     <li>Paying someone on BNB Chain: the USDT they get is public. So is the ZEC leaving the pool, to a one-time t1 address. Zcash does not show whose ZEC it was, but your refund address is recorded on NEAR with that swap. If it is your slot's address, your payment is tied to your income.</li>
-    <li>Amounts and timing can give you away. We sold the ZEC of our Dec 23 payment, the one in the clip, ten minutes after it arrived, almost the same amount, and <a href="https://cipherscan.app/tx/83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24" rel="noopener noreferrer">a public explorer</a> marks the two as a likely round trip. Wait, and do not take out what just came in.</li>
+    <li>Amounts and timing can give you away. We sold the ZEC of our Dec 23 payment, the one in the clip, ten minutes after it arrived, almost the same amount, and <a href="https://cipherscan.app/tx/83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24" rel="noopener noreferrer">a public explorer</a> marks the two as a likely round trip. On Dec 24 we waited five hours and took out another sum, and the same explorer <a href="https://cipherscan.app/tx/ae53f5b784bbf6334303dc2cd8e98da19f796351c2d7423977284afc4cf5b289" rel="noopener noreferrer">found no match</a>. That is no guarantee. Wait, and do not take out what just came in.</li>
     <li>1Click sees both ends of every swap, and its dollar values are taken as true. It holds the money for a few minutes, longer when a swap fails: two hours in our <a href="proof.html">attempt 1</a>. It screens quotes against sanctions and money laundering lists, and its terms apply to whoever forwards or pays.</li>
   </ul>
 </section>

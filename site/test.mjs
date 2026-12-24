@@ -25,7 +25,7 @@ const shots = fileURLToPath(new URL('./shots/', import.meta.url));
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const type = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp4': 'video/mp4' };
 // The steps of the first screen, in their order.
-const TRAIL = ['https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c', 'https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134', 'https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9'];
+const TRAIL = ['https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c', 'https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134', 'https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9', 'https://bscscan.com/tx/0xd445b43701a8970abc5e7aba6b0d4910e9c159e2329fc7151d1564328cebaeca'];
 const RUN_IT = 'git clone https://github.com/nobosslab/mailslot && node mailslot/site/serve.mjs';
 // The public key NoirWallet gave in the mainnet rescue test (script/rescue-e2e.mjs, Dec 23) and its BNB address.
 const NOIR_KEY = '040905f42755f9d3cffd202a51110057770beb94f07f67f983f5d4e0a6d9785ce13e23a38e9ab23a6feb63ff7a759feeb6e5d55e72d11b5ad91eaf0cf6b1158c59';
