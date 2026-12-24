@@ -1,0 +1,827 @@
+// Mailslot demo pages: index.html (try it, slot, quotes, pay someone) and proof.html (every attempt). Reads: eth_call to
+// BNB Chain, quotes and status from 1Click, and on proof.html whether the source is verified on Sourcify.
+// NoirWallet is asked through the provider it puts into the page: its addresses, and a public key for the backup.
+// "Forward now" plays the forward step for real (a real 1Click quote, openAndForward checked by the contract in an
+// eth_call), "Pay someone" gets a practice quote and shows the request the wallet would get. Both stop before the
+// signature. Only when the page runs on the visitor's own computer (localhost) does it offer to send, from the visitor's
+// own wallet: "Send with my wallet" (EIP-1193) and "Pay with NoirWallet" (zcash_sendTransaction).
+import { encodeFunctionData, decodeFunctionResult, decodeErrorResult, formatUnits, parseUnits, isAddress, getAddress, keccak256, sha256, toHex, encodeAbiParameters, getContractAddress, concatHex } from 'viem';
+import { blake2b } from '@noble/hashes/blake2';
+
+const RPC = 'https://bsc-rpc.publicnode.com';
+const ONECLICK = 'https://1click.chaindefuser.com/v0/';
+const FACTORY = '0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7'; // v2, Dec 22. v1 was 0xb78c046421307cb799e809eaa98ef7708bb801d1
+const IMPLEMENTATION = '0x0678bcd89Fe14537CCC18648B70a780AfC5499D7'; // what every slot is a clone of, MailslotFactory.implementation()
+const ZERO = '0x0000000000000000000000000000000000000000';
+const TOKEN = { USDT: '0x55d398326f99059fF775485246999027B3197955', USDC: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d' };
+const ASSET = { USDT: 'nep141:bnb-0x55d398326f99059ff775485246999027b3197955.omdep.near', USDC: 'nep141:bnb-0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d.omdep.near', BNB: 'nep141:bnb.omdep.near' };
+const TOKEN_ADDR = { ...TOKEN, BNB: ZERO };
+// The visitor's own computer. Only there may the page send a transaction.
+const LOCAL = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(location.hostname);
+const ZEC = 'nep141:zec.omft.near';
+// The one-wallet payment on the first screen (Dec 23). The address and the backup are public: they are in the call data of
+// 0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96, and the USDT of 0x2496eb93... went to this slot.
+const OURS = { ua: 'u17qjvajj92xxqpysr5z0prngalesetqe9mw8yc8zgphsxc3fulmemqqtndw337cuwdckuke8gtpwj6pz8lsrjymmywjvwtwvlguwkm2f850k5r77xjlm74vegmmv6mdasqgdmvcv0jx93u7mc4sngy04787z067f86h99sqhhyc4z7ztf', backup: '0x1342bb5C65DeC9585db87cc9571cc8b3E6dBb9D6', slot: '0x228Ad8306884C4fE019DcAb68827F283B8909672' };
+
+const factoryAbi = [{ type: 'function', name: 'slotOf', stateMutability: 'view', inputs: [{ name: 'zcashAddress', type: 'string' }, { name: 'backup', type: 'address' }], outputs: [{ name: '', type: 'address' }] }];
+const quoteFields = [['amount', 'uint256'], ['amountOut', 'uint256'], ['minAmountOut', 'uint256'], ['refundFee', 'uint256'], ['withdrawFee', 'uint256'], ['slippageBps', 'uint256'], ['timeEstimate', 'uint256'], ['depositAddress', 'address'], ['amountInFormatted', 'string'], ['amountInUsd', 'string'], ['amountOutFormatted', 'string'], ['amountOutUsd', 'string'], ['deadline', 'string'], ['timeWhenInactive', 'string'], ['timestamp', 'string'], ['r', 'bytes32'], ['s', 'bytes32']];
+const errNames = ['NotShielded', 'Stale', 'BadPrice', 'BadAmount', 'AlreadyUsed', 'NotSigned', 'BadCharacter', 'UnknownToken', 'NotBackup', 'TransferFailed', 'ETHTransferFailed'];
+const forwardAbi = [
+  { type: 'function', name: 'openAndForward', stateMutability: 'nonpayable', inputs: [{ name: 'zcashAddress', type: 'string' }, { name: 'backup', type: 'address' }, { name: 'token', type: 'address' }, { name: 'q', type: 'tuple', components: quoteFields.map(([name, type]) => ({ name, type })) }], outputs: [{ name: 'slot', type: 'address' }] },
+  ...errNames.map((name) => ({ type: 'error', name, inputs: [] })),
+];
+// One plain sentence per custom error of src/Mailslot.sol, src/OneClickQuote.sol and solady's SafeTransferLib.
+const WHY = {
+  NotShielded: 'The Zcash address is not a unified u1 address in lower case letters and digits.',
+  Stale: 'The quote is too old, or its deadline is outside what the contract allows.',
+  BadPrice: 'The price breaks the rules: slippage must be 0.3 to 3 percent, and what arrives plus the payout fee must be worth 98.5 percent of what is paid in. The price drifts, so a new quote a minute later may pass.',
+  BadAmount: "The quote is not for the slot's whole balance, or its refund fee is above 2 percent.",
+  AlreadyUsed: 'This 1Click deposit address was paid before. A quote can be used once.',
+  NotSigned: "1Click's signature does not match the text the contract rebuilt from the quote.",
+  BadCharacter: 'A field of the quote is not in the form 1Click signs.',
+  UnknownToken: 'Only USDT, USDC and BNB can be forwarded.',
+  NotBackup: 'Only the backup may do this.',
+  TransferFailed: 'The token transfer to the deposit address failed.',
+  ETHTransferFailed: 'The BNB transfer to the deposit address failed.',
+};
+const erc20Abi = [{ type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ name: 'a', type: 'address' }], outputs: [{ name: '', type: 'uint256' }] }];
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  for (const k of kids) e.append(k);
+  return e;
+};
+const link = (href, text) => el('a', { href, rel: 'noopener noreferrer', class: 'tx' }, text);
+const short = (h) => (h.length > 20 ? `${h.slice(0, 10)}...${h.slice(-5)}` : h);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- chain reads ----------
+let rpcId = 0;
+async function rpc(method, params) {
+  const r = await fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++rpcId, method, params }) });
+  if (!r.ok) throw new Error(`BNB Chain node answered ${r.status}`);
+  const j = await r.json();
+  if (j.error) throw Object.assign(new Error(j.error.message || 'call failed'), { data: j.error.data });
+  return j.result;
+}
+const call = (to, data) => rpc('eth_call', [{ to, data }, 'latest']);
+
+// The factory's answer comes through one public node, and people pay to it. So the page works the address out itself too:
+// CREATE2 over solady's clone, whose arguments are the u1 address and the backup (the formula of test/ReviewV2.t.sol).
+function computeAddress(ua, backup) {
+  const args = encodeAbiParameters([{ type: 'string' }, { type: 'address' }], [ua, backup]);
+  const bytecode = concatHex(['0x61', toHex(0x2d + (args.length - 2) / 2, { size: 2 }), '0x3d81600a3d39f3363d3d373d3d3d363d73', IMPLEMENTATION, '0x5af43d82803e903d91602b57fd5bf3', args]);
+  return getContractAddress({ opcode: 'CREATE2', from: FACTORY, salt: toHex(0, { size: 32 }), bytecode });
+}
+async function slotOf(ua, backup) {
+  const data = encodeFunctionData({ abi: factoryAbi, functionName: 'slotOf', args: [ua, backup] });
+  const slot = decodeFunctionResult({ abi: factoryAbi, functionName: 'slotOf', data: await call(FACTORY, data) });
+  if (slot !== computeAddress(ua, backup)) throw new Error('the BNB Chain node gave another address than this page computed. Do not pay to either');
+  return slot;
+}
+async function holdings(addr) {
+  const bal = (t) => call(TOKEN[t], encodeFunctionData({ abi: erc20Abi, functionName: 'balanceOf', args: [addr] })).then((d) => decodeFunctionResult({ abi: erc20Abi, functionName: 'balanceOf', data: d }));
+  const [bnb, usdt, usdc, code] = await Promise.all([rpc('eth_getBalance', [addr, 'latest']).then(BigInt), bal('USDT'), bal('USDC'), rpc('eth_getCode', [addr, 'latest'])]);
+  return { USDT: usdt, USDC: usdc, BNB: bnb, deployed: code && code !== '0x' };
+}
+const amt = (v) => {
+  const s = formatUnits(v, 18);
+  const [i, f = ''] = s.split('.');
+  return f ? `${i}.${f.slice(0, 6).replace(/0+$/, '') || '0'}` : i;
+};
+
+// ---------- validation ----------
+const CHARSET = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+function bech32mOk(s) {
+  const p = s.lastIndexOf('1');
+  const hrp = s.slice(0, p);
+  const data = [...s.slice(p + 1)].map((c) => CHARSET.indexOf(c));
+  if (data.some((d) => d < 0)) return false;
+  const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let c = 1;
+  for (const x of [...[...hrp].map((ch) => ch.charCodeAt(0) >> 5), 0, ...[...hrp].map((ch) => ch.charCodeAt(0) & 31), ...data]) {
+    const b = c >>> 25;
+    c = ((c & 0x1ffffff) << 5) ^ x;
+    for (let i = 0; i < 5; i++) if ((b >>> i) & 1) c ^= G[i];
+  }
+  return c >>> 0 === 0x2bc830a3;
+}
+function checkUa(raw) {
+  const s = raw.replace(/\s+/g, '').toLowerCase();
+  if (!s) return { err: 'Paste a unified address. It starts with u1.' };
+  if (/^t[13m]/.test(s) || s.startsWith('tex1')) return { err: 'This is a transparent address (t...). Everything sent to it is public. Use a shielded unified address, u1...' };
+  if (s.startsWith('zs1')) return { err: 'This is a Sapling address (zs1...). Mailslot takes unified addresses only. Your wallet can show one, it starts with u1.' };
+  if (s.startsWith('utest1')) return { err: 'This is a testnet address. Mailslot runs on mainnet: u1...' };
+  if (!s.startsWith('u1')) return { err: 'A unified Zcash address starts with u1.' };
+  if (!/^[a-z0-9]+$/.test(s)) return { err: 'Only letters and digits are allowed.' };
+  if (s.length < 100) return { err: `Too short: ${s.length} characters. A unified address has at least 100.` };
+  if (s.length > 1000) return { err: `Too long: ${s.length} characters.` };
+  if (!bech32mOk(s)) return { err: 'The checksum does not match. Check for a typo or a missing part.' };
+  return { ua: s };
+}
+// Which receivers a unified address holds (ZIP 316): bech32m data, F4Jumble undone, then type-length-value items.
+function uaItems(ua) {
+  const p = ua.lastIndexOf('1');
+  const words = [...ua.slice(p + 1, -6)].map((c) => CHARSET.indexOf(c));
+  const bytes = []; let acc = 0; let bits = 0;
+  for (const w of words) { acc = (acc << 5) | w; bits += 5; if (bits >= 8) { bits -= 8; bytes.push((acc >> bits) & 255); } }
+  const m = Uint8Array.from(bytes);
+  const lL = Math.min(64, m.length >> 1); const lR = m.length - lL;
+  const pers = (tag, i, j = -1) => { const b = new Uint8Array(16); b.set(new TextEncoder().encode(tag)); b[13] = i; if (j >= 0) { b[14] = j & 255; b[15] = j >> 8; } return b; };
+  const H = (i, u) => blake2b(u, { dkLen: lL, personalization: pers('UA_F4Jumble_H', i) });
+  const G = (i, u) => { const out = new Uint8Array(lR); for (let j = 0; j * 64 < lR; j++) out.set(blake2b(u, { dkLen: 64, personalization: pers('UA_F4Jumble_G', i, j) }).slice(0, lR - j * 64), j * 64); return out; };
+  const xor = (a, b) => a.map((v, k) => v ^ b[k]);
+  const y = xor(m.slice(0, lL), H(1, m.slice(lL)));
+  const x = xor(m.slice(lL), G(1, y));
+  const a = xor(y, H(0, x));
+  const raw = Uint8Array.from([...a, ...xor(x, G(0, a))]);
+  const pad = raw.slice(-16);
+  if (pad[0] !== 0x75 || pad.slice(1).some((v) => v)) return null; // must end in "u" and zeros
+  const names = { 0: 'transparent', 1: 'transparent', 2: 'Sapling', 3: 'Orchard' };
+  const found = [];
+  for (let k = 0; k < raw.length - 16;) {
+    const t = raw[k]; const len = raw[k + 1];
+    if (t >= 0xfd || len >= 0xfd) break; // receivers we know have small codes and lengths
+    found.push({ name: names[t] || `type ${t}`, hex: toHex(raw.slice(k + 2, k + 2 + len)) }); k += 2 + len;
+  }
+  return found;
+}
+const uaReceivers = (ua) => uaItems(ua)?.map((r) => r.name) ?? null;
+// The same address, or one that shares a receiver with it: anybody who sees both can tell they belong together.
+const linked = (a, b) => a === b || (uaItems(a) ?? []).some((x) => uaItems(b)?.some((y) => y.hex === x.hex));
+function checkBackup(raw) {
+  const s = raw.trim();
+  if (!s) return { backup: ZERO, warn: 'No backup. If 1Click ever stops working, money in this slot can never leave it. Nobody can help, not even us.' };
+  if (!/^0x[0-9a-fA-F]{40}$/.test(s)) return { err: 'A BNB address is 0x followed by 40 hex characters.' };
+  if (!isAddress(s)) return { err: 'The upper and lower case letters do not match the address checksum. Check for a typo.' };
+  if (s.toLowerCase() === ZERO) return { backup: ZERO, warn: 'The zero address means no backup: no way out if 1Click stops working.' };
+  return { backup: getAddress(s) };
+}
+function showMsg(id, text, kind) {
+  const m = $(id);
+  m.textContent = text || '';
+  m.className = `msg${kind ? ` ${kind}` : ''}`;
+}
+
+// ---------- your slot ----------
+let current = null; // { ua, backup, slot }
+let slotRun = 0; // an answer for inputs that have changed since is dropped
+// The address on the card always belongs to what stands in the form: any change takes it off the page.
+function dropSlot() { slotRun++; current = null; for (const id of ['slot-out', 'fwd-out', 'quote-out']) $(id).hidden = true; showMsg('fwd-err', ''); showMsg('quote-err', ''); }
+
+async function computeSlot() {
+  showMsg('slot-err', ''); dropSlot(); const run = slotRun;
+  const u = checkUa($('ua').value);
+  const b = checkBackup($('backup').value);
+  showMsg('ua-msg', u.err, u.err && 'err');
+  showMsg('backup-msg', b.err || b.warn, b.err ? 'err' : b.warn ? 'warn' : '');
+  if (u.err || b.err) return null;
+  $('ua').value = u.ua;
+  const btn = $('slot-btn');
+  btn.disabled = true; btn.textContent = 'Computing...';
+  try {
+    const slot = await slotOf(u.ua, b.backup);
+    if (run !== slotRun) return null;
+    current = { ua: u.ua, backup: b.backup, slot };
+    $('slot-label').textContent = u.ua === OURS.ua ? 'Our slot on BNB Chain, as an example. Do not pay into it: the money would be ours' : 'Your slot on BNB Chain';
+    $('slot-addr').textContent = slot;
+    $('slot-out').hidden = false;
+    $('slot-state').textContent = 'Reading balances...';
+    $('slot-bal').replaceChildren();
+    holdings(slot).then((h) => {
+      if (run !== slotRun) return;
+      $('slot-state').textContent = h.deployed ? 'The slot contract exists on chain.' : 'Not deployed yet. That is fine: it can receive money now, the first forward creates it.';
+      $('slot-bal').replaceChildren(...['USDT', 'USDC', 'BNB'].map((t) => el('tr', {}, el('th', {}, t), el('td', {}, amt(h[t])))));
+    }).catch((e) => { if (run === slotRun) $('slot-state').textContent = `Could not read balances: ${e.message}`; });
+    return current;
+  } catch (e) {
+    showMsg('slot-err', `No slot address: ${e.message}`, 'err');
+    return null;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Compute slot address';
+  }
+}
+
+// ---------- NoirWallet ----------
+// The provider the extension puts into the page, window.noirwallet.zcash, asked directly: zcash_requestAccounts for the
+// addresses, zcash_getPublicKey for the backup, zcash_sendTransaction to pay (localhost only). NoirWallet's adapter
+// (github.com/NoirWallet/zcash-wallet-adapter) documents these requests. It has no licence yet, so none of it is used here.
+// The transparent address the wallet also returns is never shown or used.
+const noirProvider = () => (window.noirwallet?.isNoirWallet && window.noirwallet.zcash) || null;
+async function noirThere() { // the extension may come a moment after the page
+  for (let i = 0; i < 15 && !noirProvider(); i++) await sleep(100);
+  return !!noirProvider();
+}
+const noirAsk = async (method, ...params) => noirProvider().request(params.length ? { method, params } : { method });
+const payRequest = (to, amount) => ({ to, amount, fundingSource: 'shielded' }); // amount: ZEC as a decimal text
+const noirLink = () => el('a', { href: 'https://zknoir.com', rel: 'noopener noreferrer' }, 'zknoir.com');
+const declined = (e) => [4001, 5000].includes(e?.code) || /reject|denied|declin|cancel/i.test(String(e?.message || e));
+// For money: only a clear no of the user counts. "Rejected" alone can also be a node's answer to a payment that was sent.
+// NoirWallet 2.3.0 gives every zcash_ error the code -32603, so its words decide (seen Dec 24): "User rejected the
+// transaction" (Reject pressed or window closed), "User cancelled the unlock request." (it was locked). Its "User cancelled
+// the transaction" is no clear no: it says that when a hardware wallet's tab is closed, even while a payment goes out.
+const userSaidNo = (e) => [4001, 5000].includes(e?.code) || /\buser (has )?(rejected|denied|declined|cancell?ed the unlock)\b/i.test(String(e?.message || e));
+// The wallet's shielded addresses this page may see: valid u1 addresses, the active account first.
+async function noirAccounts() {
+  const c = await noirAsk('zcash_requestAccounts');
+  if (!c) throw new Error('no account was shared');
+  const seen = new Set(); const accounts = c.accounts || [];
+  const list = [{ shielded: c.shielded, label: accounts.find((a) => a.addresses?.shielded === c.shielded)?.label }, ...accounts.map((a) => ({ shielded: a.addresses?.shielded, label: a.label }))]
+    .filter((a) => typeof a.shielded === 'string' && !seen.has(a.shielded) && seen.add(a.shielded))
+    .map((a) => { const u = checkUa(a.shielded); return { label: a.label || '', ua: u.ua, err: u.err, recv: u.ua ? uaReceivers(u.ua) : null }; });
+  if (!list.some((a) => a.ua)) throw new Error(list[0]?.err || 'it gave no shielded address');
+  return list.filter((a) => a.ua);
+}
+function noirNote(...parts) { const m = $('noir-msg'); m.replaceChildren(...parts); m.className = 'msg'; }
+async function fillFromNoir() {
+  const btn = $('noir-btn');
+  noirNote();
+  if (!(await noirThere())) {
+    noirNote('NoirWallet is not installed in this browser. It is a Zcash wallet extension: ', noirLink(), '. You can also paste a u1 address from any wallet.');
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Waiting for NoirWallet...';
+  try {
+    const list = await noirAccounts();
+    const pick = list.find((a) => a.recv?.includes('Orchard')) || list[0];
+    $('ua').value = pick.ua;
+    const recv = pick.recv ? `receivers: ${pick.recv.join(', ')}` : 'receivers could not be read';
+    noirNote(`Filled from NoirWallet${pick.label ? `, account "${pick.label}"` : ''}: unified address, ${recv}.${pick.recv?.includes('Orchard') ? '' : ' It has no Orchard receiver.'} NoirWallet was asked only for its address.`);
+    computeSlot();
+  } catch (e) {
+    showMsg('noir-msg', declined(e) ? 'NoirWallet: the connection was declined. Nothing was shared.' : `NoirWallet did not give an address: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Fill from NoirWallet';
+  }
+}
+
+// The backup as a Zcash key: the BNB address of the secp256k1 key behind the NoirWallet account's transparent address
+// (signing mode 'current'), keccak256 of the uncompressed key without its 04 prefix, last 20 bytes. rescueSigned accepts
+// that wallet's "Zcash Signed Message" of the rescue text. zcash_getPublicKey needs a connection but no prompt.
+function noirBackupNote(text, kind) { showMsg('noir-backup-msg', text, kind); }
+async function backupFromNoir() {
+  const btn = $('noir-backup-btn');
+  noirBackupNote('');
+  if (!(await noirThere())) {
+    const m = $('noir-backup-msg');
+    m.replaceChildren('NoirWallet is not installed in this browser: ', noirLink(), '. You can also paste a BNB address you control.');
+    m.className = 'msg';
+    return;
+  }
+  btn.disabled = true; btn.textContent = 'Waiting for NoirWallet...';
+  try {
+    await noirAsk('zcash_requestAccounts');
+    const key = String((await noirAsk('zcash_getPublicKey', { signingMode: 'current' }))?.pubkey ?? '').replace(/^0x/, '').toLowerCase();
+    if (!/^04[0-9a-f]{128}$/.test(key)) throw new Error('it gave no uncompressed public key');
+    const backup = getAddress(`0x${keccak256(`0x${key.slice(2)}`).slice(-40)}`);
+    $('backup').value = backup;
+    showMsg('backup-msg', '');
+    noirBackupNote(`Backup set to ${backup}, the key of your NoirWallet account's transparent address. Money can then leave a stuck slot only with a message signed by that Zcash wallet, so keep its recovery phrase.`);
+    if (!checkUa($('ua').value).err) computeSlot();
+  } catch (e) {
+    noirBackupNote(declined(e) ? 'NoirWallet: the connection was declined. Nothing was shared.' : `NoirWallet did not give a key: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Use my NoirWallet key as backup';
+  }
+}
+
+// ---------- quotes ----------
+// The same request as script/quote.mjs: whole amount in, 2 percent slippage, 20 minutes, refunds to the slot.
+async function askQuote({ dry, coin, amount, s, connectedWallets = [] }) {
+  return postQuote({ dry, swapType: 'EXACT_INPUT', slippageTolerance: 200, originAsset: ASSET[coin], depositType: 'ORIGIN_CHAIN', destinationAsset: ZEC, amount: String(amount), recipient: s.ua, recipientType: 'DESTINATION_CHAIN', refundTo: s.slot.toLowerCase(), refundType: 'ORIGIN_CHAIN', deadline: new Date(Date.now() + 20 * 60e3).toISOString(), ...(connectedWallets.length ? { connectedWallets } : {}) });
+}
+async function postQuote(body) {
+  const r = await fetch(`${ONECLICK}quote`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.quote) throw new Error(j.message || `1Click answered ${r.status}`);
+  return j;
+}
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function unbase58(str, size) { let n = 0n; for (const c of str) { const i = B58.indexOf(c); if (i < 0) throw new Error('bad signature'); n = n * 58n + BigInt(i); } return `0x${n.toString(16).padStart(size * 2, '0')}`; }
+// 1Click's answer as the contract's Quote, like toQuote in script/quote.mjs.
+function toQuote(a) {
+  const q = a.quote; const sig = unbase58(a.signature.replace('ed25519:', ''), 64);
+  return { amount: BigInt(q.amountIn), amountOut: BigInt(q.amountOut), minAmountOut: BigInt(q.minAmountOut), refundFee: BigInt(q.refundFee), withdrawFee: BigInt(q.withdrawFee), slippageBps: BigInt(a.quoteRequest.slippageTolerance), timeEstimate: BigInt(q.timeEstimate), depositAddress: q.depositAddress, amountInFormatted: q.amountInFormatted, amountInUsd: q.amountInUsd, amountOutFormatted: q.amountOutFormatted, amountOutUsd: q.amountOutUsd, deadline: q.deadline, timeWhenInactive: q.timeWhenInactive, timestamp: a.timestamp, r: sig.slice(0, 66), s: `0x${sig.slice(66)}` };
+}
+
+// ---------- dry quote ----------
+const usd = (v) => `${Number(v).toFixed(2)} USD`;
+async function dryQuote() {
+  showMsg('quote-err', '');
+  const raw = $('amount').value.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,18})?$/.test(raw) || Number(raw) <= 0) { showMsg('quote-err', 'Enter an amount like 10 or 2.5.', 'err'); return; }
+  if (Number(raw) > 1e9) { showMsg('quote-err', 'That is more than a billion.', 'err'); return; }
+  const want = checkUa($('ua').value);
+  if (want.err) { showMsg('quote-err', 'First enter a valid u1 address under "Your slot".', 'err'); $('ua').focus(); return; }
+  let s = current;
+  const bk = checkBackup($('backup').value);
+  if (!s || s.ua !== want.ua || bk.err || s.backup !== bk.backup) s = await computeSlot();
+  if (!s) { showMsg('quote-err', 'Fix the slot inputs first.', 'err'); return; }
+  const btn = $('quote-btn'); const run = slotRun;
+  btn.disabled = true; btn.textContent = 'Asking 1Click...';
+  try {
+    const j = await askQuote({ dry: true, coin: 'USDT', amount: parseUnits(raw, 18), s });
+    if (run !== slotRun) return;
+    const q = j.quote;
+    const inUsd = Number(q.amountInUsd); const outUsd = Number(q.amountOutUsd);
+    const feeUsd = Number(q.amountOut) > 0 ? Number(q.withdrawFee || 0) * outUsd / Number(q.amountOut) : 0;
+    const floor = inUsd * 0.985;
+    const valueOk = Number(q.amountOut) > 0 && outUsd + feeUsd >= floor;
+    const rows = [
+      ['You pay', `${q.amountInFormatted} USDT (${usd(inUsd)})`],
+      ['Receiver gets', `${q.amountOutFormatted} ZEC (${usd(outUsd)})`],
+      ['At least', `${formatUnits(BigInt(q.minAmountOut), 8)} ZEC, with 2 percent slippage`],
+      ['Swap cost', `${usd(inUsd - outUsd)}, ${(((inUsd - outUsd) / inUsd) * 100).toFixed(1)} percent`],
+      ['Estimated time', `${q.timeEstimate} seconds, about ${Math.max(1, Math.round(q.timeEstimate / 60))} minutes`],
+      ['Contract value check', `${valueOk ? 'passes' : 'fails'}: ${usd(outUsd)} out plus the signed payout fee ${usd(feeUsd)}, the floor is ${usd(floor)} (98.5 percent of what is paid in)`],
+      ['Refund goes to', s.slot],
+      ['Asked at', `${j.timestamp} (dry, no deposit address)`],
+    ];
+    $('quote-kv').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', k === 'Refund goes to' ? { class: 'addr' } : {}, v))));
+    $('quote-out').hidden = false;
+  } catch (e) {
+    if (run !== slotRun) return;
+    $('quote-out').hidden = true;
+    showMsg('quote-err', `No quote: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Get dry quote';
+  }
+}
+
+// ---------- live proof ----------
+// data-way="back": ZEC in, USDT out ("Pay someone on BNB Chain"). Otherwise a slot: USDT, USDC or BNB in, ZEC out.
+async function liveStatus(box) {
+  const dep = box.dataset.deposit; const back = box.dataset.way === 'back';
+  const coin = back ? 'ZEC' : box.dataset.coin || 'USDT'; const out = back ? 'USDT' : 'ZEC';
+  const plain = (v) => (back ? v : amt(parseUnits(v, 18)));
+  try {
+    const r = await fetch(`${ONECLICK}status?depositAddress=${encodeURIComponent(dep)}`);
+    if (!r.ok) throw new Error(`1Click answered ${r.status}`);
+    const s = await r.json();
+    const d = s.swapDetails || {};
+    const badge = el('span', { class: `badge ${String(s.status).toLowerCase()}` }, s.status);
+    const lines = [el('p', {}, 'Live status from 1Click: ', badge, ` updated ${String(s.updatedAt || '').replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}`)];
+    if (d.depositedAmountFormatted) lines.push(el('p', {}, `Deposited: ${plain(d.depositedAmountFormatted)} ${coin}`));
+    if (d.amountOutFormatted) lines.push(el('p', {}, `Paid out: ${d.amountOutFormatted} ${out} (${usd(d.amountOutUsd)})`));
+    if (d.refundedAmountFormatted && d.refundedAmountFormatted !== '0') lines.push(el('p', {}, `Refunded: ${plain(d.refundedAmountFormatted)} ${coin}, reason ${d.refundReason || 'not given'}`));
+    for (const t of d.destinationChainTxHashes || []) {
+      const h = t.hash;
+      const what = s.status === 'REFUNDED' ? `Refund to ${back ? 'your u1 address' : 'the slot'}: ` : back ? 'USDT to the receiver: ' : 'Zcash transaction: ';
+      if (/^0x[0-9a-fA-F]{64}$/.test(h)) lines.push(el('p', {}, what, link(`https://bscscan.com/tx/${h}`, short(h))));
+      else if (/^[0-9a-f]{64}$/.test(h)) lines.push(el('p', {}, what, link(`https://cipherscan.app/tx/${h}`, short(h))));
+    }
+    box.replaceChildren(...lines);
+    return s.status;
+  } catch (e) {
+    box.textContent = `Live status could not be fetched (${e.message}).${box.dataset.live ? '' : ' The receipts above are on chain.'}`;
+    return null;
+  }
+}
+// Is the source verified? Sourcify answers for itself, so the line is true whenever the page is opened.
+async function sourceState() {
+  const box = $('source-state');
+  try {
+    const j = await (await fetch(`https://sourcify.dev/server/v2/contract/56/${FACTORY}`)).json(); // unknown contract: 404 with match null
+    if (j.match) box.replaceChildren(`Source code verified on Sourcify (${j.match === 'exact_match' ? 'exact match' : 'match'}): `, link(`https://repo.sourcify.dev/56/${FACTORY}`, 'read it there'), '.');
+    else if (j.match === null) box.textContent = 'Source code not verified on Sourcify yet, says Sourcify just now. To compare it with the chain yourself: npx forge build && node script/verify.mjs in our repository.';
+    else throw new Error('unknown answer');
+  } catch { box.textContent = 'Sourcify could not be asked just now whether the source code is verified.'; }
+}
+async function ourSlot() {
+  try {
+    const h = await holdings('0x891D16318857511FD17EB89D64b08864154cEc72');
+    const empty = !h.USDT && !h.USDC && !h.BNB;
+    $('our-bal').textContent = `${amt(h.USDT)} USDT, ${amt(h.USDC)} USDC, ${amt(h.BNB)} BNB. ${empty ? 'Everything paid in so far has been forwarded.' : 'Waiting to be forwarded.'}`;
+  } catch (e) {
+    $('our-bal').textContent = `Could not read: ${e.message}`;
+  }
+}
+
+// ---------- forward now ----------
+// Which coin to forward: the one the slot holds, the largest by 1Click's prices if it holds several.
+async function pickCoin(h) {
+  const held = ['USDT', 'USDC', 'BNB'].filter((t) => h[t] > 0n);
+  if (held.length < 2) return held[0] || null;
+  let price = {};
+  try {
+    const list = await (await fetch(`${ONECLICK}tokens`)).json();
+    price = Object.fromEntries(held.map((t) => [t, Number(list.find((x) => x.assetId === ASSET[t])?.price) || 0]));
+  } catch { /* fall back to plain amounts */ }
+  const value = (t) => Number(formatUnits(h[t], 18)) * (price[t] ?? 1);
+  return held.sort((a, b) => value(b) - value(a))[0];
+}
+// eth_call of openAndForward at the newest block. override: a state override (here the slot's BNB balance);
+// bsc-rpc.publicnode.com accepts the third eth_call parameter (checked Dec 23).
+async function simulate(s, coin, q, { from, override } = {}) {
+  const data = encodeFunctionData({ abi: forwardAbi, functionName: 'openAndForward', args: [s.ua, s.backup, TOKEN_ADDR[coin], q] });
+  const block = await rpc('eth_blockNumber', []);
+  const params = [{ to: FACTORY, data, ...(from ? { from } : {}) }, block, ...(override ? [override] : [])];
+  try {
+    await rpc('eth_call', params);
+    return { ok: true, block, data };
+  } catch (e) {
+    let name = null;
+    try { if (e.data) name = decodeErrorResult({ abi: forwardAbi, data: e.data }).errorName; } catch { /* unknown error */ }
+    return { ok: false, block, data, name, text: name ? WHY[name] : `the call failed: ${e.message}` };
+  }
+}
+// 1Click's price drifts against its own dollar values by about 1 percent within minutes (measured Dec 24), and the contract
+// refuses a quote under its 98.5 percent (BadPrice). Then ask again, TRIES times at most.
+const TRIES = 6;
+async function askUntilFair(s, coin, amount, opts, { connectedWallets, onRefused = () => {} } = {}) {
+  for (let n = 1; ; n++) {
+    const q = toQuote(await askQuote({ dry: false, coin, amount, s, connectedWallets }));
+    const sim = await simulate(s, coin, q, opts);
+    if (sim.name !== 'BadPrice' || n === TRIES) return { q, sim, refused: n - 1 };
+    onRefused(n);
+    await sleep(5000);
+  }
+}
+const askedAgain = (n) => (n ? [['Asked again', `The contract refused ${n === 1 ? 'the quote' : `${n} quotes`} before this one: a little too expensive (BadPrice). 1Click's price drifts, so the page asked for another.`]] : []);
+const blockNo = (b) => Number(BigInt(b)).toLocaleString('en-US');
+function showForward(s, coin, amount, simulated, q, sim, extra = []) {
+  const rows = [
+    ['Slot holds', simulated ? 'Nothing. Simulated as if it held 0.01 BNB (a state override in the call, nothing real).' : `${amt(amount)} ${coin}`],
+    ['Real quote', `${q.amountInFormatted} ${coin} (${usd(q.amountInUsd)}) for ${q.amountOutFormatted} ZEC (${usd(q.amountOutUsd)}), signed by 1Click at ${q.timestamp}`],
+    ['Would send', `${amt(amount)} ${coin} to the 1Click deposit address ${q.depositAddress}`],
+    ['Receiver gets', `${q.amountOutFormatted} ZEC, shielded, to ${short(s.ua)}`],
+    ['Checked at', `BNB Chain block ${blockNo(sim.block)}`],
+    ['Contract', sim.ok ? 'The contract accepts this quote.' : `Refused${sim.name ? `: ${sim.name}` : ''}. ${sim.text}`],
+    ...extra,
+  ];
+  $('fwd-kv').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
+  $('fwd-out').hidden = false;
+}
+async function forwardNow() {
+  const s = current; if (!s) return;
+  const btn = $('fwd-btn'); const run = slotRun;
+  showMsg('fwd-err', ''); $('fwd-out').hidden = true; $('fwd-next').replaceChildren();
+  btn.disabled = true; btn.textContent = 'Reading the slot...';
+  try {
+    const h = await holdings(s.slot);
+    let coin = await pickCoin(h); let amount = coin ? h[coin] : 0n; const simulated = !coin;
+    if (simulated) { coin = 'BNB'; amount = parseUnits('0.01', 18); }
+    btn.textContent = 'Asking 1Click...';
+    const { q, sim, refused } = await askUntilFair(s, coin, amount, { override: simulated ? { [s.slot]: { balance: toHex(amount) } } : undefined }, { onRefused: () => { btn.textContent = 'Too expensive, asking again...'; } });
+    if (run !== slotRun) return; // another address stands in the form by now
+    showForward(s, coin, amount, simulated, q, sim, askedAgain(refused));
+    const next = $('fwd-next');
+    if (!LOCAL) {
+      next.append(el('p', { class: 'small' }, 'It stops here. This page sends nothing, so nobody uses a service of ours. 1Click made the deposit address for this quote; it stays unused and expires. To send it for real, run the page on your own computer (the command under "Run it yourself"):'),
+        el('pre', {}, el('code', {}, 'npm install && npm run site')));
+    } else if (simulated || !sim.ok) {
+      next.append(el('p', { class: 'small' }, simulated ? 'The slot is empty, so there is nothing to send yet. Pay USDT, USDC or BNB into it, then press Forward now again.' : 'Nothing to send: the contract refuses this quote.'));
+    } else {
+      next.append(el('p', { class: 'small' }, 'This page runs on your own computer, so it can send the forward from your own wallet. Use it for your own slot only. It asks a fresh quote that names your account, checks it again from your account with the real balance, then asks your wallet to send.'),
+        el('button', { type: 'button', id: 'send-btn' }, 'Send with my wallet'),
+        el('p', { class: 'msg', id: 'send-msg', 'aria-live': 'polite' }),
+        el('div', { class: 'status', id: 'send-status', 'data-live': '1', hidden: '' }));
+      $('send-btn').addEventListener('click', sendWithWallet);
+    }
+  } catch (e) {
+    if (run === slotRun) showMsg('fwd-err', `Forward now stopped: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Forward now';
+  }
+}
+
+// ---------- try it with our address ----------
+// The first screen's check. The slot is empty, so the calls run as if it held 0.01 BNB (a state override, nothing real):
+// the real contract judges a real 1Click quote, then the same quote with one digit of the deposit address changed.
+async function tryOurs() {
+  const btn = $('try-ours'); const out = $('try-list');
+  const say = (...parts) => out.append(el('li', {}, ...parts));
+  out.replaceChildren(); $('try-end').textContent = ''; showMsg('try-err', ''); $('try-out').hidden = false;
+  const show = () => $('try-out').scrollIntoView({ block: 'nearest' }); // on a phone the card starts below the screen
+  show();
+  btn.disabled = true; btn.textContent = 'Checking...';
+  try {
+    $('ua').value = OURS.ua; $('backup').value = OURS.backup; noirNote(); noirBackupNote('');
+    const s = await computeSlot();
+    if (!s) throw new Error($('slot-err').textContent || 'the slot could not be computed');
+    say('Our contract on BNB Chain computed the slot: ', el('code', { class: 'addr' }, s.slot), s.slot === OURS.slot ? '. The USDT in step 1 was paid to exactly this address.' : '. This is not the address paid in step 1. It should be.');
+    const amount = parseUnits('0.01', 18); const override = { [s.slot]: { balance: toHex(amount) } };
+    const { q, sim: good, refused } = await askUntilFair(s, 'BNB', amount, { override }, { onRefused: () => { btn.textContent = 'Too expensive, asking again...'; } });
+    if (refused) say(askedAgain(refused)[0][1]);
+    say(`1Click signed a real quote just now: 0.01 BNB (${usd(q.amountInUsd)}) for ${q.amountOutFormatted} ZEC (${usd(q.amountOutUsd)}).`);
+    say(`The contract checked it at block ${blockNo(good.block)}: `, el('strong', {}, good.ok ? 'accepted' : `refused${good.name ? `, ${good.name}` : ''}`), good.ok ? '.' : `. ${good.text}${good.name === 'BadPrice' ? ' Try again in a minute.' : ''}`);
+    if (good.ok) {
+      const d = q.depositAddress.toLowerCase();
+      const bad = await simulate(s, 'BNB', { ...q, depositAddress: d.slice(0, -1) + (d.endsWith('0') ? '1' : '0') }, { override });
+      say('The same quote with one digit of the payment address changed: ', el('strong', {}, bad.ok ? 'accepted. It should not be' : `refused, ${bad.name || 'reason unknown'}`), '.');
+    }
+    $('try-end').textContent = 'Nothing was sent. The slot is empty now, so the contract was asked what it would do with 0.01 BNB in it.' + (current === s ? ' The form below is filled in with the same address.' : '');
+    show();
+  } catch (e) {
+    showMsg('try-err', `The check stopped: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = TRY_LABEL;
+  }
+}
+const TRY_LABEL = 'Try it with our address, no wallet needed';
+
+// ---------- pay someone on BNB Chain ----------
+// Shielded ZEC out of the wallet, an exact amount of USDT to the receiver: a 1Click EXACT_OUTPUT quote that refunds to the
+// payer's u1 address, then zcash_sendTransaction with fundingSource 'shielded' to the t1 address 1Click makes for that
+// quote. No contract stands in between here, so the page itself checks 1Click's answer (checkPay, signedPay, poolPrice).
+const PAY_MAX = 25; // USDT, the most this page sends in one payment (localhost only)
+const PAY_MINUTES = 60;
+const zecs = (zat) => formatUnits(BigInt(zat), 8);
+let pay = null; // the practice quote on screen: { to, amount, refund, amountIn }
+let payRun = 0; // an answer for inputs that have changed since is dropped
+function dropPay() { payRun++; pay = null; showMsg('pay-err', ''); $('pay-out').hidden = true; $('pay-next').replaceChildren(); }
+// A mainnet transparent address (t1, t3) with a correct checksum: base58 of 2 bytes version, 20 bytes hash, 4 bytes checksum.
+function isTransparent(a) {
+  if (!/^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(a || '')) return false;
+  const h = unbase58(a, 26);
+  return /^0x1cb[8d]/.test(h) && sha256(sha256(h.slice(0, 46))).slice(2, 10) === h.slice(46);
+}
+const near = (a, b, ms) => Math.abs(Date.parse(a) - Date.parse(b)) <= ms; // false for a missing time
+function checkPay(j, b) {
+  const r = j.quoteRequest || {}; const q = j.quote; const usdt = Number(formatUnits(BigInt(b.amount), 18));
+  const wrong = (what) => { throw new Error(`1Click's answer does not fit what was asked (${what})`); };
+  for (const k of ['dry', 'swapType', 'slippageTolerance', 'originAsset', 'destinationAsset', 'amount', 'depositType', 'recipientType', 'refundTo', 'refundType']) if (r[k] !== b[k]) wrong(k);
+  if (String(r.recipient).toLowerCase() !== b.recipient.toLowerCase()) wrong('recipient');
+  if (r.appFees?.length) wrong('appFees');
+  if (!near(r.deadline, b.deadline, 2000)) wrong('deadline'); // 1Click may cut the milliseconds
+  if (!near(j.timestamp, new Date().toISOString(), 120e3)) throw new Error("1Click's answer is old, or this computer's clock is wrong");
+  if (q.amountOut !== b.amount || q.minAmountOut !== b.amount) wrong('amountOut');
+  if (!/^[1-9]\d*$/.test(q.amountIn) || !/^\d+$/.test(q.minAmountIn) || BigInt(q.minAmountIn) > BigInt(q.amountIn)) wrong('amountIn');
+  if (!(Number(q.amountInUsd) <= usdt * 1.05 + 0.5)) throw new Error(`the price is bad: ${usd(q.amountInUsd)} for ${usdt} USDT`);
+  if (!b.dry && (!isTransparent(q.depositAddress) || q.depositMemo)) wrong('depositAddress');
+  if (!b.dry && !(Date.parse(q.deadline) >= Date.parse(b.deadline) - 2000)) wrong('deadline');
+  return q;
+}
+// 1Click signs a real quote with the key our contract knows too (src/OneClickQuote.sol): Ed25519 over the base58 text of the
+// sha256 of the request and the quote, keys in alphabetical order. Rebuilt from our own request, not from its echo.
+const ONECLICK_KEY = 'reYaWhvwu8Jzo3WUM3zhn6VrhuMEF4eADL17qtRVifc';
+const bytes = (hex) => Uint8Array.from(hex.slice(2).match(/../g), (x) => parseInt(x, 16));
+function base58(hex) { let n = BigInt(hex); let out = ''; while (n) { out = B58[Number(n % 58n)] + out; n /= 58n; } return '1'.repeat(hex.slice(2).match(/^(00)*/)[0].length / 2) + out; }
+async function signedPay(j, { deadline, ...asked }) {
+  const all = { ...asked, ...j.quote, timestamp: j.timestamp };
+  const text = JSON.stringify(Object.fromEntries(Object.keys(all).sort().map((k) => [k, all[k]])));
+  let ok = false;
+  try {
+    const key = await crypto.subtle.importKey('raw', bytes(unbase58(ONECLICK_KEY, 32)), 'Ed25519', false, ['verify']);
+    ok = await crypto.subtle.verify('Ed25519', key, bytes(unbase58(j.signature.replace('ed25519:', ''), 64)), new TextEncoder().encode(base58(sha256(toHex(text)))));
+  } catch (e) { throw new Error(`1Click's signature could not be checked in this browser (${e.message})`); }
+  if (!ok) throw new Error("1Click's signature does not match this quote");
+}
+// 1Click's dollar values are its own. A second opinion from BNB Chain: the ZEC/USDT pool of PancakeSwap v3 (0.25 percent),
+// Binance-Peg ZEC is token0, both have 18 decimals. Only against a grossly wrong amount, so 15 percent off is still fine.
+// Dec 24: the deepest ZEC/USDT pool there, 117 ZEC and 118,600 USDT in it, within 0.1 percent of Binance. Moving it by 15
+// percent takes a trade of about 40,000 USD; that alone can stop a payment here, never start or change one.
+const ZEC_POOL = '0x6fAE7301f1B7c0ab83d69A855447491F2B585876';
+async function poolPrice() {
+  const root = BigInt((await call(ZEC_POOL, '0x3850c7bd')).slice(0, 66)); // slot0(): the square root of the price, times 2^96
+  return Number((root * root * 1000000n) >> 192n) / 1e6;
+}
+async function askPay({ dry, to, amount, refund }) {
+  const body = { dry, swapType: 'EXACT_OUTPUT', slippageTolerance: 200, originAsset: ZEC, depositType: 'ORIGIN_CHAIN', destinationAsset: ASSET.USDT, amount: String(parseUnits(amount, 18)), recipient: to, recipientType: 'DESTINATION_CHAIN', refundTo: refund, refundType: 'ORIGIN_CHAIN', deadline: new Date(Date.now() + PAY_MINUTES * 60e3).toISOString() };
+  const j = await postQuote(body); const q = checkPay(j, body);
+  if (!dry) await signedPay(j, body);
+  const price = await poolPrice().catch((e) => { if (!dry) throw new Error(`the price could not be checked on BNB Chain (${e.message})`); return NaN; });
+  const worth = Number(zecs(q.amountIn)) * price;
+  if (!dry && !(worth >= Number(amount) * 0.85)) throw new Error(`PancakeSwap's price for ZEC, ${usd(price)}, is far below 1Click's, so it cannot serve as a check now`); // an empty or pushed pool must not wave everything through
+  if (!dry && !(worth <= Number(amount) * 1.15 + 1)) throw new Error(`1Click wants ${zecs(q.amountIn)} ZEC, worth ${usd(worth)} on PancakeSwap, for ${amount} USDT`);
+  return { ...q, timestamp: j.timestamp, price };
+}
+function payInputs() {
+  const to = $('pay-to').value.trim(); const typed = $('pay-amount').value.trim(); const plain = typed.replace(',', '.'); const u = checkUa($('pay-refund').value);
+  const toErr = !to ? 'Paste the BNB Chain address of the person you pay.' : !/^0x[0-9a-fA-F]{40}$/.test(to) || !isAddress(to) || to.toLowerCase() === ZERO ? 'This is not a valid BNB Chain address. Check for a typo.' : '';
+  const amountErr = /^\d+[.,]\d{3}$/.test(typed) ? 'A thousand or a fraction? Write 25000 or 25.' : !/^\d+(\.\d{1,6})?$/.test(plain) ? 'Enter an amount like 5 or 12.50.' : Number(plain) < 1 ? '1Click pays out about 1 USDT at least.' : Number(plain) > 1e6 ? 'That is more than a million.' : '';
+  // A refund address is public next to the payment (NEAR), a slot's address is public next to the income (BNB Chain).
+  const slotUa = checkUa($('ua').value).ua;
+  const refundErr = u.err || ((slotUa && linked(u.ua, slotUa)) || linked(u.ua, OURS.ua) ? 'This is the address of a slot, and that one is public on BNB Chain. Refund addresses are public too, so anybody could link this payment to that income. Take the u1 address of another account in your wallet.' : '');
+  showMsg('pay-to-msg', toErr, 'err'); showMsg('pay-amount-msg', amountErr, 'err'); showMsg('pay-refund-msg', refundErr, 'err');
+  return toErr || amountErr || refundErr ? null : { to: getAddress(to), amount: formatUnits(parseUnits(plain, 18), 18), refund: u.ua };
+}
+function showPay(p, q) {
+  const spare = BigInt(q.amountIn) - BigInt(q.minAmountIn); const fee = BigInt(q.refundFee);
+  const rows = [
+    ['Receiver gets', `exactly ${p.amount} USDT on BNB Chain, at ${p.to}`],
+    ['You pay', `${zecs(q.amountIn)} ZEC (${usd(q.amountInUsd)}) from your shielded balance, plus the Zcash network fee your wallet shows`],
+    ['Price', `${(Number(p.amount) / Number(zecs(q.amountIn))).toFixed(0)} USDT for 1 ZEC, all of 1Click's costs included. ${q.price ? `PancakeSwap says ${q.price.toFixed(0)}` : 'PancakeSwap could not be asked'}`],
+    ['Left over', `Up to about ${zecs(spare)} ZEC of that is a reserve for price moves. ${spare > fee ? `What is not used comes back to your u1 address, minus 1Click's refund fee of ${zecs(fee)} ZEC.` : `1Click's refund fee is ${zecs(fee)} ZEC, more than that reserve, so do not count on getting it back.`}`],
+    ['If it fails', `The ZEC comes back to your u1 address, minus the refund fee, after the ${PAY_MINUTES} minutes this page asks for. 1Click's signature itself only names a limit of 3 days.`],
+    ['Estimated time', `about ${Math.max(1, Math.round(q.timeEstimate / 60))} minutes, most of it waiting for Zcash`],
+    ['Refund address', p.refund],
+    q.depositAddress ? ['Signed by 1Click', `${q.timestamp}, pay to ${q.depositAddress}. This page checked the signature.`] : ['Asked at', `${q.timestamp} (practice quote, no address to pay)`],
+  ];
+  $('pay-kv').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
+  $('pay-out').hidden = false;
+}
+async function payQuote() {
+  dropPay(); const run = payRun;
+  const p = payInputs(); if (!p) return;
+  const btn = $('pay-btn');
+  btn.disabled = true; btn.textContent = 'Asking 1Click...';
+  try {
+    const q = await askPay({ dry: true, ...p });
+    if (run !== payRun) return;
+    showPay(p, q); pay = { ...p, amountIn: q.amountIn };
+    const next = $('pay-next');
+    next.append(el('p', { class: 'small' }, 'Simulated: with a real quote, NoirWallet would get this request from the page, and the wallet would ask you before it signs.'),
+      el('pre', {}, el('code', { id: 'pay-request' }, JSON.stringify({ method: 'zcash_sendTransaction', params: [payRequest('the t1 address 1Click makes for a real quote', zecs(q.amountIn))] }, null, 2))));
+    if (!LOCAL) {
+      next.append(el('p', { class: 'small' }, 'It stops here. There is no pay button on the web, so nobody uses a service of ours. To pay for real, run the page on your own computer (the command under "Run it yourself"):'),
+        el('pre', {}, el('code', {}, 'npm install && npm run site')));
+    } else if (Number(p.amount) > PAY_MAX) {
+      next.append(el('p', { class: 'small' }, `This page sends at most ${PAY_MAX} USDT in one payment.`));
+    } else {
+      next.append(el('p', { class: 'small' }, 'This page runs on your own computer, so it can pay from your own NoirWallet. It asks for a real quote, checks it against this one, and then your wallet asks you. A Zcash payment cannot be taken back.'),
+        el('button', { type: 'button', id: 'pay-send' }, 'Pay with NoirWallet'),
+        el('p', { class: 'msg', id: 'pay-msg', 'aria-live': 'polite' }));
+      $('pay-send').addEventListener('click', payWithNoir);
+    }
+  } catch (e) {
+    if (run === payRun) showMsg('pay-err', `No quote: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Get a practice quote';
+  }
+}
+// The last payment a wallet was asked for (localhost only). It is written down in this browser before the wallet is asked,
+// so a reload, a second tab or another look at the form cannot hide it, and it blocks a second payment until 1Click
+// reports the end or the visitor puts it away: { deposit, to, amount, zec, at, state: asked|sent|unsure, note, end }.
+// The first record carries spare room, so that the answer still fits when the browser's storage is nearly full.
+const PAY_KEY = 'mailslot-last-payment'; const ENDS = ['SUCCESS', 'REFUNDED', 'FAILED'];
+const lastPay = () => JSON.parse(localStorage.getItem(PAY_KEY) || 'null');
+const keepPay = (x) => (x ? localStorage.setItem(PAY_KEY, JSON.stringify(x)) : localStorage.removeItem(PAY_KEY));
+const writePay = (x) => { try { keepPay({ ...x, spare: undefined }); } catch { /* the record from before the wallet was asked stays, and blocks */ } };
+let watching = '';
+function showLast() {
+  if (!LOCAL) return;
+  let x = null; try { x = lastPay(); } catch { /* no storage: payWithNoir stops before it asks the wallet */ }
+  $('pay-last').hidden = !x; if (!x) { watching = ''; return; }
+  $('pay-last-what').textContent = `${x.zec} ZEC to 1Click's address ${x.deposit}, for ${x.amount} USDT to ${x.to}. Asked ${String(x.at).slice(0, 16).replace('T', ' ')} UTC.`;
+  const m = $('pay-last-msg'); m.className = `msg${x.state === 'sent' ? '' : ' warn'}`;
+  if (x.state === 'sent') m.replaceChildren('Sent: ', link(`https://cipherscan.app/tx/${x.note}`, short(String(x.note))));
+  else m.textContent = `${x.state === 'unsure' ? `NoirWallet did not confirm it: ${String(x.note).replace(/\.+$/, '')}.` : 'NoirWallet was asked, and this page has no answer yet.'} The ZEC may have left all the same, and a NoirWallet window that is still open can still send it. Look at the wallet's history before you pay again.`;
+  if (watching !== x.deposit) watchLast(x.deposit);
+}
+async function watchLast(deposit) {
+  watching = deposit; const box = $('pay-status'); box.dataset.deposit = deposit; box.textContent = 'Asking 1Click...';
+  for (let i = 0; i < 540 && watching === deposit; i++) { // 90 minutes, a reload starts again
+    const st = await liveStatus(box);
+    if (ENDS.includes(st)) { const x = lastPay(); if (x?.deposit === deposit) writePay({ ...x, end: st }); return; }
+    await sleep(10000);
+  }
+}
+async function payWithNoir() {
+  if (!LOCAL || !pay) return; // never on a public host
+  const p = pay; const btn = $('pay-send'); const say = (t, k) => showMsg('pay-msg', t, k);
+  const form = [...document.querySelectorAll('#pay-form input, #pay-form textarea, #pay-form button, #pay-forget')];
+  const lock = (on) => { for (const x of form) x.disabled = on; }; // the form cannot change under a payment
+  const free = () => { let x; try { x = lastPay(); } catch { throw new Error('this browser lets the page store nothing, so it could not remember the payment, and a second one could follow by mistake'); } if (x && !x.end) throw new Error('the payment before this one is not finished, it is shown above the form'); };
+  let q = null; let asked = null; let connected = false;
+  lock(true); btn.disabled = true; btn.textContent = 'Waiting for NoirWallet...'; say('');
+  try {
+    if (!payInputs()) throw new Error('the slot form has changed since the practice quote, and the refund address is now a slot\'s'); // the only input that can change without a new quote
+    if (!(await noirThere())) throw new Error('NoirWallet is not installed in this browser');
+    free();
+    if (!(await noirAccounts()).some((a) => a.ua === p.refund)) throw new Error('the refund address is not one of the accounts NoirWallet shared with this page. A refund would go to somebody else. NoirWallet offers only the active account at first: press "Edit accounts" in its window to share the other one too');
+    connected = true; btn.textContent = 'Asking 1Click...';
+    q = await askPay({ dry: false, ...p });
+    if (BigInt(q.amountIn) * 100n > BigInt(p.amountIn) * 103n) throw new Error('the price moved more than 3 percent since the practice quote. Get a new one');
+    showPay(p, q); free();
+    const x = { deposit: q.depositAddress, to: p.to, amount: p.amount, zec: zecs(q.amountIn), at: new Date().toISOString(), state: 'asked' };
+    try { keepPay({ ...x, spare: ' '.repeat(600) }); } catch { throw new Error('this browser has no room to write the payment down, and without that a second one could follow by mistake'); }
+    asked = x; // from here on the wallet may have been asked
+    btn.textContent = 'Confirm in NoirWallet...';
+    // NoirWallet 2.3.0 shows four digits of the amount and cuts off the rest (0.0066276 as 0.006627). It closes the prompt after
+    // 2 minutes and answers "User rejected"; if sending takes long, its provider gives up after 5 minutes: then nobody knows.
+    say(`NoirWallet must show the address ${asked.deposit} and ${asked.zec} ZEC, of which it leaves out the last digits. Anything else: reject. It closes its window after 2 minutes, then nothing is sent. Once confirmed, keep this page open: sending can take a few minutes.`);
+    const txid = String(await noirAsk('zcash_sendTransaction', payRequest(asked.deposit, asked.zec)));
+    writePay({ ...asked, ...(/^[0-9a-f]{64}$/i.test(txid) ? { state: 'sent', note: txid } : { state: 'unsure', note: `it answered without a transaction id (${txid.slice(0, 100)})` }) });
+  } catch (e) {
+    if (!asked || userSaidNo(e)) {
+      if (asked && lastPay()?.deposit === asked.deposit) keepPay(null);
+      say(asked ? 'NoirWallet declined. Nothing was sent.' : !connected && declined(e) ? 'NoirWallet: the connection was declined. Nothing was sent.' : `Not sent: ${e.message}.`, 'err');
+      btn.disabled = false; btn.textContent = 'Pay with NoirWallet'; lock(false); return;
+    }
+    writePay({ ...asked, state: 'unsure', note: String(e?.message || e).slice(0, 200) }); // it answered with an error: the ZEC may have left all the same
+  }
+  lock(false); dropPay(); showLast(); $('pay-last').scrollIntoView({ block: 'nearest' }); // one quote, one payment
+}
+async function refundFromNoir() {
+  const btn = $('pay-noir');
+  showMsg('pay-noir-msg', '');
+  if (!(await noirThere())) { const m = $('pay-noir-msg'); m.className = 'msg'; m.replaceChildren('NoirWallet is not installed in this browser: ', noirLink(), '. You can also paste a u1 address.'); return; }
+  btn.disabled = true; btn.textContent = 'Waiting for NoirWallet...';
+  try {
+    // Not the slot's address, and not the active account's if there is another: that is the one a slot was most likely made with.
+    const list = await noirAccounts(); const slotUa = checkUa($('ua').value).ua;
+    const others = list.filter((a) => !linked(a.ua, OURS.ua) && !(slotUa && linked(a.ua, slotUa)));
+    const pick = others.find((a) => a !== list[0]) || others[0] || list[0];
+    $('pay-refund').value = pick.ua; dropPay(); payInputs();
+    if (pick !== list[0]) showMsg('pay-noir-msg', `Filled from NoirWallet${pick.label ? `, account "${pick.label}"` : ''}.`);
+    else showMsg('pay-noir-msg', "This is your active account, the only one NoirWallet shared that fits. If you made a slot with it, do not use it here: add a second account in NoirWallet, press this button again and share both (\"Edit accounts\" in NoirWallet's window).", 'warn');
+  } catch (e) {
+    showMsg('pay-noir-msg', declined(e) ? 'NoirWallet: the connection was declined. Nothing was shared.' : `NoirWallet did not give an address: ${e.message}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Take it from NoirWallet';
+  }
+}
+
+// ---------- send (localhost only) ----------
+// EIP-1193: window.ethereum. NoirWallet's extension sets it too (a router named "Noir Wallet", rdns com.zknoir,
+// also announced by EIP-6963), on https and http://localhost pages.
+const BSC = { chainId: '0x38', chainName: 'BNB Smart Chain', nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ['https://bscscan.com'] };
+async function sendWithWallet() {
+  if (!LOCAL) return; // never on a public host
+  const s = current; if (!s) return;
+  const btn = $('send-btn'); const say = (t, k) => showMsg('send-msg', t, k);
+  const eth = window.ethereum;
+  if (!eth?.request) { say('No browser wallet found (window.ethereum). Install one, for example NoirWallet or MetaMask, and reload.', 'err'); return; }
+  btn.disabled = true; btn.textContent = 'Waiting for your wallet...'; let asked = false;
+  try {
+    const [account] = await eth.request({ method: 'eth_requestAccounts' });
+    if (!account) throw new Error('the wallet shared no account');
+    if ((await eth.request({ method: 'eth_chainId' })) !== BSC.chainId) {
+      try { await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BSC.chainId }] }); } catch (e) {
+        if (e?.code !== 4902 && !/unrecognized|not added|unknown chain/i.test(String(e?.message))) throw e;
+        await eth.request({ method: 'wallet_addEthereumChain', params: [BSC] });
+      }
+    }
+    btn.textContent = 'Reading the slot...';
+    const h = await holdings(s.slot);
+    const coin = await pickCoin(h);
+    if (!coin) throw new Error('the slot is empty. Pay USDT, USDC or BNB into it first');
+    btn.textContent = 'Asking 1Click...';
+    const { q, sim, refused } = await askUntilFair(s, coin, h[coin], { from: account }, { connectedWallets: [account.toLowerCase()], onRefused: () => { btn.textContent = 'Too expensive, asking again...'; } });
+    showForward(s, coin, h[coin], false, q, sim, [['From', account], ...askedAgain(refused)]);
+    if (!sim.ok) throw new Error(`the contract refuses this quote${sim.name ? ` (${sim.name})` : ''}, nothing was sent`);
+    btn.textContent = 'Confirm in your wallet...'; asked = true;
+    const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from: account, to: FACTORY, data: sim.data, value: '0x0' }] });
+    const m = $('send-msg'); m.className = 'msg';
+    m.replaceChildren('Sent: ', link(`https://bscscan.com/tx/${hash}`, short(hash)), '. Waiting for BNB Chain and 1Click...');
+    follow(eth, hash, q.depositAddress, coin);
+  } catch (e) {
+    const text = String(e?.message || e);
+    say(userSaidNo(e) ? 'Your wallet declined. Nothing was sent.' : asked ? `Your wallet reported an error: ${text}. Look at its history before you try again.` : `Not sent: ${text}`, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send with my wallet';
+  }
+}
+// The receipt, then 1Click's status for the deposit address until it ends (at most an hour). The receipt comes from the
+// wallet's own node: publicnode answers 403 ("archive request") for transactions it does not hold.
+async function follow(eth, hash, deposit, coin) {
+  const box = $('send-status'); box.dataset.deposit = deposit; box.dataset.coin = coin; box.hidden = false;
+  let mined = false;
+  for (let i = 0; i < 360; i++) {
+    if (!mined) {
+      const r = await eth.request({ method: 'eth_getTransactionReceipt', params: [hash] }).catch(() => null);
+      if (r) {
+        mined = true;
+        const m = $('send-msg');
+        m.replaceChildren(r.status === '0x1' ? 'Mined in block ' : 'Reverted in block ', `${blockNo(r.blockNumber)}: `, link(`https://bscscan.com/tx/${hash}`, short(hash)));
+        if (r.status !== '0x1') { m.className = 'msg err'; box.hidden = true; return; }
+      }
+    }
+    const st = await liveStatus(box);
+    if (['SUCCESS', 'REFUNDED', 'FAILED'].includes(st)) return;
+    await sleep(10000);
+  }
+}
+
+// ---------- wiring ----------
+function copy(btn) {
+  const text = $(btn.dataset.copy).textContent;
+  const done = () => { btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = 'Copy'; }, 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => select(btn));
+  else select(btn);
+}
+function select(btn) {
+  const r = document.createRange(); r.selectNodeContents($(btn.dataset.copy));
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  btn.textContent = 'Selected, press copy';
+}
+
+function init() {
+  for (const b of document.querySelectorAll('button.copy')) b.addEventListener('click', () => copy(b));
+  for (const box of document.querySelectorAll('.status[data-deposit]')) liveStatus(box);
+  if ($('source-state')) { sourceState(); ourSlot(); } // proof.html
+  if (!$('slot-form')) return;
+  $('try-ours').addEventListener('click', tryOurs);
+  $('slot-form').addEventListener('submit', (e) => { e.preventDefault(); computeSlot(); });
+  $('noir-btn').addEventListener('click', fillFromNoir);
+  $('noir-backup-btn').addEventListener('click', backupFromNoir);
+  $('quote-form').addEventListener('submit', (e) => { e.preventDefault(); dryQuote(); });
+  $('fwd-btn').addEventListener('click', forwardNow);
+  $('ua').addEventListener('input', () => { dropSlot(); const u = checkUa($('ua').value); showMsg('ua-msg', $('ua').value.trim() && u.err ? u.err : '', 'err'); });
+  $('backup').addEventListener('input', () => { dropSlot(); const b = checkBackup($('backup').value); showMsg('backup-msg', b.err || b.warn, b.err ? 'err' : 'warn'); noirBackupNote(''); });
+  $('pay-form').addEventListener('submit', (e) => { e.preventDefault(); payQuote(); });
+  $('pay-noir').addEventListener('click', refundFromNoir);
+  $('pay-example').addEventListener('click', () => {
+    $('pay-to').value = $('ex-to').textContent; $('pay-refund').value = $('ex-refund').textContent; $('pay-amount').value = '5';
+    showMsg('pay-noir-msg', ''); payQuote();
+  });
+  for (const id of ['pay-to', 'pay-amount', 'pay-refund']) $(id).addEventListener('input', () => { dropPay(); showMsg(`${id}-msg`, ''); });
+  $('pay-forget').addEventListener('click', () => { keepPay(null); showLast(); });
+  showLast(); window.addEventListener('storage', showLast); // paid in another tab
+  showMsg('backup-msg', checkBackup('').warn, 'warn');
+  if (LOCAL) $('mode').textContent = 'This page runs on your own computer, so it also offers to send from your own wallet: for your own slot and your own payments, after your wallet asks you.';
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

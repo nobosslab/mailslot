@@ -1,0 +1,19 @@
+{
+  "name": "mailslot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "site": "sh site/build.sh && node site/serve.mjs",
+    "check-source": "node script/verify.mjs",
+    "verify-source": "node script/verify.mjs submit"
+  },
+  "dependencies": {
+    "@noble/hashes": "1.8.0",
+    "solady": "0.1.27",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1",
+    "@foundry-rs/forge": "1.7.1"
+  }
+}
