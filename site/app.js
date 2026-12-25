@@ -3,10 +3,12 @@
 // NoirWallet is asked through the provider it puts into the page: its addresses, and a public key for the backup.
 // "Forward now" plays the forward step for real (a real 1Click quote, openAndForward checked by the contract in an
 // eth_call), "Pay someone" gets a practice quote and shows the request the wallet would get. Both stop before the
-// signature. Only when the page runs on the visitor's own computer (localhost) does it offer to send, from the visitor's
-// own wallet: "Send with my wallet" (EIP-1193) and "Pay with NoirWallet" (zcash_sendTransaction).
+// signature. Only when the page runs on the visitor's own computer (localhost) does it offer to send the visitor's money,
+// from their own wallet: "Send with my wallet" (EIP-1193) and "Pay with NoirWallet" (zcash_sendTransaction).
+// "Send 2 real USDT" moves OUR money into OUR slot: live/server.mjs does it, this page shows it.
 import { encodeFunctionData, decodeFunctionResult, decodeErrorResult, formatUnits, parseUnits, isAddress, getAddress, keccak256, sha256, toHex, encodeAbiParameters, getContractAddress, concatHex } from 'viem';
 import { blake2b } from '@noble/hashes/blake2';
+import { getNoirWallet } from '@noir-wallet/sdk';
 
 const RPC = 'https://bsc-rpc.publicnode.com';
 const ONECLICK = 'https://1click.chaindefuser.com/v0/';
@@ -206,16 +208,13 @@ async function computeSlot() {
 }
 
 // ---------- NoirWallet ----------
-// The provider the extension puts into the page, window.noirwallet.zcash, asked directly: zcash_requestAccounts for the
-// addresses, zcash_getPublicKey for the backup, zcash_sendTransaction to pay (localhost only). NoirWallet's adapter
-// (github.com/NoirWallet/zcash-wallet-adapter) documents these requests. It has no licence yet, so none of it is used here.
-// The transparent address the wallet also returns is never shown or used.
-const noirProvider = () => (window.noirwallet?.isNoirWallet && window.noirwallet.zcash) || null;
+// Through NoirWallet's own SDK (npm @noir-wallet/sdk, MIT): connect() for the addresses, getPublicKey() for the backup,
+// sendTransaction() to pay (localhost only). The transparent address the wallet also returns is never shown or used.
+const noir = () => getNoirWallet()?.zcash ?? null;
 async function noirThere() { // the extension may come a moment after the page
-  for (let i = 0; i < 15 && !noirProvider(); i++) await sleep(100);
-  return !!noirProvider();
+  for (let i = 0; i < 15 && !noir(); i++) await sleep(100);
+  return !!noir();
 }
-const noirAsk = async (method, ...params) => noirProvider().request(params.length ? { method, params } : { method });
 const payRequest = (to, amount) => ({ to, amount, fundingSource: 'shielded' }); // amount: ZEC as a decimal text
 const noirLink = () => el('a', { href: 'https://zknoir.com', rel: 'noopener noreferrer' }, 'zknoir.com');
 const declined = (e) => [4001, 5000].includes(e?.code) || /reject|denied|declin|cancel/i.test(String(e?.message || e));
@@ -226,7 +225,7 @@ const declined = (e) => [4001, 5000].includes(e?.code) || /reject|denied|declin|
 const userSaidNo = (e) => [4001, 5000].includes(e?.code) || /\buser (has )?(rejected|denied|declined|cancell?ed the unlock)\b/i.test(String(e?.message || e));
 // The wallet's shielded addresses this page may see: valid u1 addresses, the active account first.
 async function noirAccounts() {
-  const c = await noirAsk('zcash_requestAccounts');
+  const c = await noir().connect();
   if (!c) throw new Error('no account was shared');
   const seen = new Set(); const accounts = c.accounts || [];
   const list = [{ shielded: c.shielded, label: accounts.find((a) => a.addresses?.shielded === c.shielded)?.label }, ...accounts.map((a) => ({ shielded: a.addresses?.shielded, label: a.label }))]
@@ -273,8 +272,8 @@ async function backupFromNoir() {
   }
   btn.disabled = true; btn.textContent = 'Waiting for NoirWallet...';
   try {
-    await noirAsk('zcash_requestAccounts');
-    const key = String((await noirAsk('zcash_getPublicKey', { signingMode: 'current' }))?.pubkey ?? '').replace(/^0x/, '').toLowerCase();
+    await noir().connect();
+    const key = String((await noir().getPublicKey({ signingMode: 'current' }))?.pubkey ?? '').replace(/^0x/, '').toLowerCase();
     if (!/^04[0-9a-f]{128}$/.test(key)) throw new Error('it gave no uncompressed public key');
     const backup = getAddress(`0x${keccak256(`0x${key.slice(2)}`).slice(-40)}`);
     $('backup').value = backup;
@@ -488,6 +487,79 @@ async function forwardNow() {
   }
 }
 
+// ---------- a real payment, started by the visitor ----------
+// Our 2 USDT into our slot. The server (live/server.mjs) sends it and says how far it is. At the end the page asks 1Click itself.
+// Nothing the server says is trusted beyond numbers and transaction hashes in the right form.
+const LIVE = 'https://mailslot.nobosslab.com/run'; const FOR = new URLSearchParams(location.search).get('for') || '';
+const HASH = /^0x[0-9a-f]{64}$/;
+let live = null; let mine = 0; let watch = false; let liveAt = 0; let turn = ''; // turn: what the visitor's own wallet is doing
+const isTime = (t) => Number.isFinite(t) && t > 0; const secs = (ms) => Math.max(0, Math.round(ms / 1000));
+const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+async function askServer(body) {
+  const r = await fetch(body ? LIVE : `${LIVE}${FOR ? `?for=${encodeURIComponent(FOR)}` : ''}`, { ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, for: FOR }) } : {}), cache: 'no-store', signal: AbortSignal.timeout(15000) });
+  const v = await r.json(); if (!isTime(v.now)) throw new Error('no answer'); live = v; liveAt = Date.now(); return v;
+}
+const SHUT = { gap: 'Visitors can start one every half hour.', day: 'Enough for today.', total: 'All of these payments have been made.', money: 'Our wallet for this is empty right now.' };
+function showButton() {
+  const b = $('live-btn'); const v = live; b.hidden = !v || !(v.open || v.run || v.last); if (b.hidden) return;
+  b.disabled = false; b.textContent = v.run ? 'Watch the payment that is on its way' : v.open ? 'Send 2 real USDT through it now' : 'Show the last real payment';
+  $('live-hand-row').hidden = !(v.open && !v.run && window.ethereum?.request);
+  $('live-shut').textContent = v.open || v.run ? '' : `${SHUT[v.why] || 'New payments are paused right now.'}${isTime(v.next) ? ` The next one can start at ${clock(v.next)}.` : ''}`;
+}
+function showRun() {
+  const r = live?.run ?? (mine && live?.last?.n !== mine ? null : live?.last); $('live-out').hidden = !watch || !r; if (!watch || !r) return;
+  const now = live.now + Date.now() - liveAt; const f = (r.forwards || []).at(-1); const end = r.end; const own = r.n === mine;
+  $('live-head').textContent = `Payment ${Number(r.n)}, ${own ? 'started by you' : 'started by another visitor'}${end ? `, ${new Date(r.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}`;
+  const tx = (h) => (HASH.test(h) ? link(`https://bscscan.com/tx/${h}`, short(h)) : '');
+  const step = (done, name, text, x) => el('li', done ? {} : { class: 'wait' }, el('strong', {}, name), ` ${done ? text : ''}`, done ? x : '');
+  const paid = isTime(r.pay?.at); const sent = f && isTime(f.at); const out = end?.status === 'SUCCESS';
+  const rows = [step(paid, 'Paid in', '2 USDT, by our wallet', tx(r.pay?.hash)), step(sent, 'Forwarded', `by ${f?.own ? 'our server' : own && turn === 'sent' ? 'your wallet' : 'another wallet'}, ${sent && paid && secs(f.at - r.pay.at) ? `${secs(f.at - r.pay.at)} s later` : 'in the same second'}`, tx(f?.hash)),
+    step(out, 'Arrived', `${Number(end?.zec) || '?'} ZEC, shielded, in ${out && sent ? secs(end.at - f.at) : 0} s`, /^[0-9a-f]{64}$/.test(end?.zcash) ? link(`https://cipherscan.app/tx/${end.zcash}`, short(end.zcash)) : '')];
+  const key = JSON.stringify([r.n, paid, f, end, turn]); if ($('live-list').dataset.key !== key) { $('live-list').dataset.key = key; $('live-list').replaceChildren(...rows); }
+  const passed = `${secs(now - r.at)} s since it was started. `;
+  $('live-now').textContent = out ? `Done, ${secs(end.at - r.at)} s from the press to the ZEC. ${usd(end.usd)} of 2 arrived, because 1Click's fee for a payout in ZEC is the same for any amount.${r.refused ? ` The contract refused ${Number(r.refused)} ${r.refused > 1 ? 'quotes' : 'quote'} on the way.` : ''}`
+    : end ? 'This one took too long. The money is in our slot or with 1Click, and the next payment takes it along.'
+      : passed + (!paid ? 'BNB Chain is taking the payment.' : r.wait === '1click' ? '1Click does not answer. The money waits where it is, and our server keeps asking.' : f?.back ? 'The swap failed and the money comes back into the slot. Then it is forwarded again.' : sent ? '1Click swaps it into ZEC. So far that took between 80 seconds and 4 minutes.'
+        : r.wait === 'hand' ? (own ? 'Your turn. After 100 seconds our server does it.' : 'The visitor who started it forwards it with their own wallet.') : r.wait === 'price' ? "The contract refused 1Click's quote: too expensive. Asking for another." : r.wait === 'chain' ? 'Waiting for BNB Chain.' : '1Click signs a quote, the contract checks it.');
+  $('live-forward').hidden = !(own && r.wait === 'hand' && turn !== 'sent' && !end);
+  const box = $('live-status'); if (end && f && /^0x[0-9a-fA-F]{40}$/.test(f.deposit) && box.dataset.deposit !== f.deposit) { box.dataset.deposit = f.deposit; box.hidden = false; liveStatus(box); }
+  if (!end) { box.hidden = true; box.dataset.deposit = ''; }
+}
+async function followLive() {
+  for (let bad = 0; watch; await sleep(2500)) {
+    try { await askServer(); bad = 0; } catch { if (++bad > 3) $('live-now').textContent = 'Our server does not answer right now. The payment goes on without this page.'; if (bad > 40) break; continue; }
+    showButton(); showRun(); if (live.run) continue;
+    if (mine && live.last?.n !== mine) showMsg('live-msg', 'Your payment took too long, so we put it aside. The money is in our slot or with 1Click, and the next payment takes it along.', 'err');
+    break;
+  }
+  watch = false;
+}
+async function startLive() {
+  const b = $('live-btn'); if (watch) return;
+  b.disabled = true; b.style.minWidth = `${b.offsetWidth}px`; $('live-msg').textContent = ''; // a double press must not land on the button beside it
+  try {
+    if (live?.open && !live.run) {
+      b.textContent = 'Starting...'; turn = ''; const v = await askServer({ hand: !$('live-hand-row').hidden && $('live-hand').checked });
+      if (v.started) mine = v.run?.n ?? 0;
+      else if (!v.run) showMsg('live-msg', v.why === '1click' ? '1Click, the swap service, does not answer right now, so nothing was sent. Try again in a few minutes.' : 'It could not start right now. Nothing was sent.', 'err');
+    } else await askServer();
+    watch = true; showButton(); showRun(); $('live-out').scrollIntoView({ block: 'nearest' });
+    if (live.run) followLive(); else watch = false;
+  } catch { showMsg('live-msg', 'Our server does not answer right now. The check below works without it.', 'err'); } finally { showButton(); }
+}
+// The forward of our own payment by the visitor's own wallet: it pays the gas and can send the money only to our Zcash address.
+async function forwardOurs() {
+  const b = $('live-forward'); const say = (t) => showMsg('live-msg', t, 'err'); let asked = false; say('');
+  b.disabled = true;
+  try {
+    const eth = window.ethereum; const account = await bscAccount(eth); const h = await holdings(OURS.slot);
+    if (!h.USDT) throw new Error('the slot is empty already, somebody was faster');
+    b.textContent = 'Asking 1Click...'; const { sim } = await askUntilFair(OURS, 'USDT', h.USDT, { from: account }, { connectedWallets: isAddress(live.payer || '') ? [live.payer.toLowerCase()] : [] });
+    if (!sim.ok) throw new Error(`the contract refuses this quote${sim.name ? ` (${sim.name})` : ''}`);
+    b.textContent = 'Confirm in your wallet...'; asked = true; await eth.request({ method: 'eth_sendTransaction', params: [{ from: account, to: FACTORY, data: sim.data, value: '0x0' }] }); turn = 'sent'; showRun();
+  } catch (e) { say(userSaidNo(e) ? 'Your wallet declined. Nothing was sent, our server will forward it.' : asked ? `Your wallet reported an error: ${e?.message || e}. Look at its history.` : `Not sent: ${e?.message || e}.`); } finally { b.disabled = false; b.textContent = 'Forward it with my wallet'; }
+}
+
 // ---------- try it with our address ----------
 // The first screen's check. The slot is empty, so the calls run as if it held 0.01 BNB (a state override, nothing real):
 // the real contract judges a real 1Click quote, then the same quote with one digit of the deposit address changed.
@@ -694,7 +766,7 @@ async function payWithNoir() {
     // NoirWallet 2.3.0 shows four digits of the amount and cuts off the rest (0.0066276 as 0.006627). It closes the prompt after
     // 2 minutes and answers "User rejected"; if sending takes long, its provider gives up after 5 minutes: then nobody knows.
     say(`NoirWallet must show the address ${asked.deposit} and ${asked.zec} ZEC, of which it leaves out the last digits. Anything else: reject. It closes its window after 2 minutes, then nothing is sent. Once confirmed, keep this page open: sending can take a few minutes.`);
-    const txid = String(await noirAsk('zcash_sendTransaction', payRequest(asked.deposit, asked.zec)));
+    const txid = String(await noir().sendTransaction(payRequest(asked.deposit, asked.zec)));
     writePay({ ...asked, ...(/^[0-9a-f]{64}$/i.test(txid) ? { state: 'sent', note: txid } : { state: 'unsure', note: `it answered without a transaction id (${txid.slice(0, 100)})` }) });
   } catch (e) {
     if (!asked || userSaidNo(e)) {
@@ -730,6 +802,17 @@ async function refundFromNoir() {
 // EIP-1193: window.ethereum. NoirWallet's extension sets it too (a router named "Noir Wallet", rdns com.zknoir,
 // also announced by EIP-6963), on https and http://localhost pages.
 const BSC = { chainId: '0x38', chainName: 'BNB Smart Chain', nativeCurrency: { name: 'BNB', symbol: 'BNB', decimals: 18 }, rpcUrls: [RPC], blockExplorerUrls: ['https://bscscan.com'] };
+async function bscAccount(eth) {
+  const [account] = await eth.request({ method: 'eth_requestAccounts' });
+  if (!account) throw new Error('the wallet shared no account');
+  if ((await eth.request({ method: 'eth_chainId' })) !== BSC.chainId) {
+    try { await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BSC.chainId }] }); } catch (e) {
+      if (e?.code !== 4902 && !/unrecognized|not added|unknown chain/i.test(String(e?.message))) throw e;
+      await eth.request({ method: 'wallet_addEthereumChain', params: [BSC] });
+    }
+  }
+  return account;
+}
 async function sendWithWallet() {
   if (!LOCAL) return; // never on a public host
   const s = current; if (!s) return;
@@ -738,14 +821,7 @@ async function sendWithWallet() {
   if (!eth?.request) { say('No browser wallet found (window.ethereum). Install one, for example NoirWallet or MetaMask, and reload.', 'err'); return; }
   btn.disabled = true; btn.textContent = 'Waiting for your wallet...'; let asked = false;
   try {
-    const [account] = await eth.request({ method: 'eth_requestAccounts' });
-    if (!account) throw new Error('the wallet shared no account');
-    if ((await eth.request({ method: 'eth_chainId' })) !== BSC.chainId) {
-      try { await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: BSC.chainId }] }); } catch (e) {
-        if (e?.code !== 4902 && !/unrecognized|not added|unknown chain/i.test(String(e?.message))) throw e;
-        await eth.request({ method: 'wallet_addEthereumChain', params: [BSC] });
-      }
-    }
+    const account = await bscAccount(eth);
     btn.textContent = 'Reading the slot...';
     const h = await holdings(s.slot);
     const coin = await pickCoin(h);
@@ -806,6 +882,9 @@ function init() {
   if ($('source-state')) { sourceState(); ourSlot(); } // proof.html
   if (!$('slot-form')) return;
   $('try-ours').addEventListener('click', tryOurs);
+  $('live-btn').addEventListener('click', startLive); $('live-forward').addEventListener('click', forwardOurs);
+  if (LOCAL) $('live-btn').hidden = true; // our server answers the public page only
+  else { askServer().then(showButton, () => { $('live-btn').hidden = true; }); setInterval(() => { if (watch) showRun(); }, 1000); }
   $('slot-form').addEventListener('submit', (e) => { e.preventDefault(); computeSlot(); });
   $('noir-btn').addEventListener('click', fillFromNoir);
   $('noir-backup-btn').addEventListener('click', backupFromNoir);

@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@noble/hashes": "1.8.0",
+    "@noir-wallet/sdk": "2.2.1",
     "solady": "0.1.27",
     "viem": "2.58.15"
   },

@@ -51,12 +51,27 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/mailslot/`;
 await mkdir(shots, { recursive: true });
 
+const part = (n) => !process.env.PART || Number(process.env.PART) === n; // PART=1 to 4: a quarter of it, about half a minute each
 const results = [];
 const ok = (name, pass, detail = '') => { results.push(pass); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`); };
 // mailslot.test is a public-looking host name for the same server: the page must behave as on the web.
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME || undefined, args: ['--host-resolver-rules=MAP mailslot.test 127.0.0.1'] });
 const publicUrl = url.replace('127.0.0.1', 'mailslot.test');
+// Our server for real payments (live/server.mjs) is always a stand-in here: a test must never start one.
+const LIVE = 'https://mailslot.nobosslab.com/run'; const TX = (c) => `0x${c.repeat(64)}`; const T0 = Date.now() - 200e3;
+const lastRun = { n: 3, at: T0, pay: { hash: TX('a'), at: T0 + 3e3 }, forwards: [{ hash: TX('b'), deposit: '0xEFA90d20f95B607658f6890104e4f3F19CaeB537', at: T0 + 9e3, own: true, sent: true }], end: { status: 'SUCCESS', at: T0 + 100e3, zcash: 'c'.repeat(64), zec: '0.00215', usd: 1.72 } };
+const door = { says: () => ({ open: true, last: lastRun }), posts: [] };
+const newPage = browser.newPage.bind(browser);
+browser.newPage = async (o) => {
+  const page = await newPage(o);
+  await page.route(`${LIVE}**`, async (route) => {
+    const q = route.request(); if (q.method() === 'POST') door.posts.push(q.postDataJSON());
+    const v = door.says(q); return v ? route.fulfill({ status: v.code ?? 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' }, contentType: 'application/json', body: JSON.stringify({ now: Date.now(), amount: '2', payer: '0xf7154aD25Bb47B2140c7d0d28AB9a62599a60335', ...v }) }) : route.abort();
+  });
+  return page;
+};
 try {
+  if (part(1)) {
   for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: width < 500 ? 2 : 1 });
     const errors = [];
@@ -118,8 +133,8 @@ try {
     if (wide > 0) console.log('too wide:', await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 40)}`).join(' | ')));
     ok(`${width}px no sideways scroll`, wide <= 0, `${wide}px`);
     ok(`${width}px no script errors`, errors.length === 0, errors.join(' | '));
-    const allowed = new Set(['bsc-rpc.publicnode.com', '1click.chaindefuser.com']);
-    ok(`${width}px talks only to BNB node and 1Click`, [...outside].every((h) => allowed.has(h)), [...outside].join(', '));
+    const allowed = new Set(['bsc-rpc.publicnode.com', '1click.chaindefuser.com', 'mailslot.nobosslab.com']);
+    ok(`${width}px talks only to BNB node, 1Click and our server`, [...outside].every((h) => allowed.has(h)), [...outside].join(', '));
 
     await page.screenshot({ path: `${shots}${width}-full.png`, fullPage: true });
     await page.locator('#quote').screenshot({ path: `${shots}${width}-quote.png` });
@@ -148,7 +163,7 @@ try {
     ok(`${width}px proof: the source line says what Sourcify says`, sourcify && (sourcify.match ? /^Source code verified on Sourcify/ : /^Source code not verified on Sourcify yet/).test(src), `match ${sourcify?.match}: ${src.slice(0, 60)}`);
     ok(`${width}px proof: the refusal list and the review are here`, (await pr.$$('#refuses li')).length === 11 && !!(await pr.$('#review')) && !(await pr.$('#slot-form')));
     const said = (await pr.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    ok(`${width}px proof: attempt 5 says that a swap we ordered paid it; five forwards; the backup is public; 12 minutes in the slot`, /Attempt 5, .*The payer was a swap we ordered/.test(said) && /All five forwards were USDT/.test(said) && !/All four forwards/.test(said) && /names its backup address/.test(said) && /lay in the slot for 12 minutes/.test(said) && /86 seconds after the forward/.test(said) && /Solidity's transfer or send/.test(said));
+    ok(`${width}px proof: attempt 5 says that a swap we ordered paid it; only USDT so far; the backup is public; 12 minutes in the slot`, /Attempt 5, .*The payer was a swap we ordered/.test(said) && /All forwards so far were USDT/.test(said) && /names its backup address/.test(said) && /lay in the slot for 12 minutes/.test(said) && /86 seconds after the forward/.test(said) && /Solidity's transfer or send/.test(said));
     ok(`${width}px proof: every step of the first screen is in the list of attempts`, await pr.evaluate((hs) => hs.every((h) => document.querySelector(`main a[href="${h}"]`)), TRAIL) && !!(await pr.$('#attempt-4')) && !!(await pr.$('#attempt-5')));
     const prWide = await pr.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(`${width}px proof: no sideways scroll, no script errors, only BNB node, 1Click and Sourcify`, prWide <= 0 && prErrs.length === 0 && [...prHosts].every((h) => [...allowed, 'sourcify.dev'].includes(h)), `${prWide}px ${prErrs.join(' | ')} ${[...prHosts].join(', ')}`);
@@ -215,6 +230,60 @@ try {
   }
   ok('NoirWallet stand-in, backup: no script errors', errors.length === 0, errors.join(' | '));
   await page.close();
+  }
+
+  // ---------- a real payment, started by the visitor ----------
+  if (part(2)) for (const width of [390, 1280]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 }); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const text = (id) => page.textContent(id); const at = Date.now(); const base = { n: 4, at, pay: { hash: TX('d') }, forwards: [] };
+    const f = { hash: TX('e'), deposit: '0xEFA90d20f95B607658f6890104e4f3F19CaeB537', at: at + 9e3, own: true, sent: true };
+    door.posts = []; door.says = () => ({ open: true, last: lastRun });
+    await page.goto(`${publicUrl}?for=word`, { waitUntil: 'networkidle' });
+    const place = await page.evaluate(() => ['live-btn', 'try-ours'].map((i) => Math.round(document.getElementById(i).getBoundingClientRect().bottom)));
+    ok(`${width}px live: both buttons are in view at once, it says whose money it is, nothing starts by itself`, place.every((b) => b > 0 && b <= (width < 500 ? 690 : 720)) && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), place.join(' '));
+    await page.screenshot({ path: `${shots}${width}-live-0.png` });
+    let step = { ...base }; door.says = (q) => ({ open: false, why: 'busy', run: step, last: lastRun, ...(q.method() === 'POST' ? { code: 202, started: true } : {}) });
+    await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
+    ok(`${width}px live: a double press asks once, with the word of the link, and touches nothing else`, await page.isHidden('#try-out') && door.posts.length === 1 && door.posts[0].for === 'word' && door.posts[0].hand === false, JSON.stringify(door.posts));
+    ok(`${width}px live: started by you, waiting for the chain`, /Payment 4, started by you/.test(await text('#live-head')) && /BNB Chain is taking the payment/.test(await text('#live-now')) && (await page.$$('#live-list li.wait')).length === 3, await text('#live-now'));
+    const till = (re) => page.waitForFunction((x) => new RegExp(x).test(document.getElementById('live-now').textContent), re.source, { timeout: 8000 }).then(() => true, () => false);
+    step = { ...base, pay: { hash: TX('d'), at: at + 3e3 }, wait: 'price' }; ok(`${width}px live: a quote that is too expensive is explained`, await till(/refused 1Click's quote: too expensive/));
+    step = { ...step, wait: '1click' }; ok(`${width}px live: a dead 1Click is explained`, await till(/1Click does not answer\. The money waits/));
+    step = { ...step, wait: undefined, forwards: [f] }; ok(`${width}px live: forwarded`, await till(/1Click swaps it into ZEC/) && /by our server, 6 s later/.test(await text('#live-list')) && (await page.$$('#live-list a')).length === 2, await text('#live-list'));
+    await page.screenshot({ path: `${shots}${width}-live-1.png` });
+    const end = { status: 'SUCCESS', at: at + 99e3, zcash: 'f'.repeat(64), zec: '0.00215', usd: 1.72 }; const done = { ...step, end, refused: 1 };
+    door.says = () => ({ open: false, why: 'gap', next: at + 1800e3, last: done }); ok(`${width}px live: arrived`, await till(/Done, 99 s from the press to the ZEC\. 1\.72 USD of 2 arrived/), await text('#live-now'));
+    await page.waitForFunction(() => /SUCCESS/.test(document.getElementById('live-status').textContent), null, { timeout: 15000 }).catch(() => {});
+    const links = await page.$$eval('#live-list a', (as) => as.map((a) => a.href));
+    ok(`${width}px live: three links, 1Click asked by the page itself, the next time is named`, links.join() === [`https://bscscan.com/tx/${TX('d')}`, `https://bscscan.com/tx/${TX('e')}`, `https://cipherscan.app/tx/${'f'.repeat(64)}`].join() && /SUCCESS/.test(await text('#live-status')) && /can start at/.test(await text('#live-shut')) && (await text('#live-btn')) === 'Show the last real payment', (await text('#live-status')).slice(0, 90));
+    await page.locator('#live-out').screenshot({ path: `${shots}${width}-live-2.png` });
+    ok(`${width}px live: no sideways scroll, no script errors`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && !errs.length, errs.join(' | '));
+    // A server that lies: nothing of it becomes a link or a tag.
+    door.says = () => ({ open: false, why: 'x', last: { n: '<b>9</b>', at, pay: { hash: 'javascript:alert(1)', at }, forwards: [{ hash: '" onclick="x', deposit: 'x', at, own: true }], end: { status: 'SUCCESS', at, zcash: '../../evil', zec: '<img src=x>', usd: 'x' } } });
+    await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
+    ok(`${width}px live: a lying server gets no link and no tag into the page`, !(await page.$('#live-list a')) && !(await page.$('#live-out b, #live-out img')) && await page.isHidden('#live-status') && !errs.length, `${await text('#live-list')} ${errs.join(' | ')}`);
+    let slow = false; door.says = (q) => ((q = q.method() === 'POST') || !slow ? { open: !q, run: q ? { ...base, n: 9 } : null, last: done, started: q } : { open: false, why: 'trouble', next: at + 600e3, last: done }); await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn'); slow = true;
+    await page.waitForFunction(() => document.getElementById('live-msg').textContent, null, { timeout: 8000 }).catch(() => {}); ok(`${width}px live: a payment that was put aside is not hidden`, /took too long, so we put it aside/.test(await text('#live-msg')) && /can start at/.test(await text('#live-shut')), await text('#live-msg'));
+    door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('#try-ours'));
+    await page.close();
+  }
+  if (part(2)) { // the visitor forwards our payment with their own wallet
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); const me = '0x1111111111111111111111111111111111111111'; const at = Date.now();
+    await page.addInitScript((account) => { window.__eth = []; window.ethereum = { on() {}, async request({ method, params }) { window.__eth.push({ method, params }); return method === 'eth_requestAccounts' ? [account] : method === 'eth_chainId' ? '0x38' : method === 'eth_sendTransaction' ? `0x${'9'.repeat(64)}` : null; } }; }, me);
+    let step = { n: 5, at, hand: true, wait: 'hand', pay: { hash: TX('d'), at }, forwards: [] }; door.posts = []; let begun = false;
+    door.says = (q) => (q.method() === 'POST' ? ((begun = true), { code: 202, started: true, why: 'busy', open: false, run: step }) : begun ? { open: false, why: 'busy', run: step } : { open: true });
+    const usdtCall = '0x70a08231000000000000000000000000228ad8306884c4fe019dcab68827f283b8909672'; // the slot holds 2 USDT, for this page only
+    await page.route('https://bsc-rpc.publicnode.com/**', async (route) => { const b = route.request().postDataJSON(); if (b.method === 'eth_call' && b.params[0].data === usdtCall && /55d3/i.test(b.params[0].to)) return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: b.id, result: toHex(2n * 10n ** 18n, { size: 32 }) }) });
+      if (b.method === 'eth_call' && b.params[0].from) return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: b.id, result: '0x' }) }); return route.continue(); });
+    let named; await page.route('https://1click.chaindefuser.com/v0/quote', async (route) => { const b = route.request().postDataJSON(); named = b.connectedWallets; const a = await (await fetch(route.request().url(), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...b, dry: true }) })).json(); a.quote.depositAddress = '0x2222222222222222222222222222222222222222'; a.quote.deadline ??= b.deadline; a.quote.timeWhenInactive ??= b.deadline; a.quote.refundFee ??= '0'; a.quote.withdrawFee ??= '0'; a.signature = `ed25519:${'1'.repeat(64)}`; return route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(a) }); });
+    await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.check('#live-hand'); await page.click('#live-btn'); await page.waitForSelector('#live-forward:not([hidden])', { timeout: 8000 });
+    ok('live, own wallet: the box is asked for, then it is the visitor\'s turn', door.posts[0]?.hand === true && /Your turn/.test(await page.textContent('#live-now')) && !(await page.evaluate(() => window.__eth.length)));
+    await page.click('#live-forward'); await page.waitForFunction(() => window.__eth.some((x) => x.method === 'eth_sendTransaction') || document.getElementById('live-msg').textContent, null, { timeout: 60000 });
+    const sent = (await page.evaluate(() => window.__eth)).filter((x) => x.method === 'eth_sendTransaction'); const t = sent[0]?.params[0]; const c = t && decodeFunctionData({ abi: JSON.parse(await readFile(new URL('../out/Mailslot.sol/MailslotFactory.json', import.meta.url), 'utf8')).abi, data: t.data });
+    ok('live, own wallet: one transaction, no money of the visitor, only our slot, our payer named to 1Click', sent.length === 1 && t.value === '0x0' && t.to.toLowerCase() === FACTORY && c.functionName === 'openAndForward' && c.args[0] === OURS.ua && c.args[1] === OURS.backup && c.args[3].amount === 2n * 10n ** 18n && named?.join() === '0xf7154ad25bb47b2140c7d0d28ab9a62599a60335', `${await page.textContent('#live-msg')} ${named}`);
+    step = { ...step, wait: undefined, forwards: [{ hash: `0x${'9'.repeat(64)}`, deposit: '0x2222222222222222222222222222222222222222', at: at + 20e3, own: false, sent: true }] }; await page.waitForFunction(() => /by your wallet, 20 s later/.test(document.getElementById('live-list').textContent), null, { timeout: 8000 }).catch(() => {});
+    ok('live, own wallet: it says who forwarded', /by your wallet, 20 s later/.test(await page.textContent('#live-list')), await page.textContent('#live-list')); await page.close(); door.says = () => ({ open: true, last: lastRun });
+  }
 
   // ---------- Forward now ----------
   const fwdAbi = parseAbi(['function openAndForward(string zcashAddress, address backup, address token, (uint256 amount, uint256 amountOut, uint256 minAmountOut, uint256 refundFee, uint256 withdrawFee, uint256 slippageBps, uint256 timeEstimate, address depositAddress, string amountInFormatted, string amountInUsd, string amountOutFormatted, string amountOutUsd, string deadline, string timeWhenInactive, string timestamp, bytes32 r, bytes32 s) q) returns (address)']);
@@ -250,7 +319,7 @@ try {
   const quoteLike = (b) => b && b.dry === false && b.swapType === 'EXACT_INPUT' && b.slippageTolerance === 200 && b.recipient === ua && b.refundTo === expected.toLowerCase() && b.recipientType === 'DESTINATION_CHAIN' && b.refundType === 'ORIGIN_CHAIN' && b.depositType === 'ORIGIN_CHAIN' && Math.abs(Date.parse(b.deadline) - Date.now() - 20 * 60e3) < 120e3;
 
   // Public mode, 390 px: the empty v2 slot is simulated with 0.01 BNB, the contract accepts, nothing is sent, the wallet is asked nothing.
-  {
+  if (part(2)) {
     const pg = await browser.newPage({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     const qs = quotes(pg); const cs = calls(pg);
@@ -268,7 +337,7 @@ try {
     const asked = await pg.evaluate(() => window.__eth.map((x) => x.method));
     ok('public: no send button, says why it stops, the wallet is asked nothing', !(await pg.$('#send-btn')) && /This page sends nothing, so nobody uses a service of ours/.test(t) && t.includes(RUN_IT) && asked.length === 0, `${asked.join(', ')}`);
     const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    ok('public: 390px no sideways scroll, no script errors, only BNB node and 1Click', wide <= 0 && errs.length === 0 && [...hosts].every((h) => ['mailslot.test', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${wide}px ${errs.join(' | ')} ${[...hosts].join(', ')}`);
+    ok('public: 390px no sideways scroll, no script errors, only BNB node and 1Click', wide <= 0 && errs.length === 0 && [...hosts].every((h) => ['mailslot.test', 'mailslot.nobosslab.com', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${wide}px ${errs.join(' | ')} ${[...hosts].join(', ')}`);
     await pg.locator('#slot').screenshot({ path: `${shots}390-forward-public.png` });
     await pg.close();
   }
@@ -276,7 +345,7 @@ try {
   // Local mode (127.0.0.1), 390 px, stand-in wallet. The chain is real except for two answers: the slot's BNB balance is
   // reported as 0.01 BNB, and each openAndForward eth_call goes to publicnode with that balance as a state override, so the
   // real contract checks the real quote. eth_sendTransaction is recorded and answered with a fake hash.
-  {
+  if (part(2)) {
     const pg = await browser.newPage({ viewport: { width: 390, height: 900 }, deviceScaleFactor: 2 });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     const qs = quotes(pg); const cs = calls(pg);
@@ -325,7 +394,7 @@ try {
   }
 
   // ---------- The first screen on a phone, 402x687 ----------
-  for (const [where, address, scheme] of [['web', publicUrl, 'light'], ['web', publicUrl, 'dark'], ['local', url, 'light']]) {
+  if (part(3)) for (const [where, address, scheme] of [['web', publicUrl, 'light'], ['web', publicUrl, 'dark'], ['local', url, 'light']]) {
     const pg = await browser.newPage({ viewport: { width: 402, height: 687 }, deviceScaleFactor: 2, colorScheme: scheme });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     await pg.goto(address, { waitUntil: 'networkidle' });
@@ -338,7 +407,7 @@ try {
     if (scheme === 'light' && where === 'web') {
       const text = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
       ok('first page: what is public says backup address and forwarder too, and nothing "links to nothing else"', /So are the slot's backup address and whoever forwards it/.test(text) && /a fresh u1 address and a fresh backup for each slot/.test(text) && !/links to nothing else/.test(text));
-      ok("first page: a cost line for 25 USDT, contracts' BNB, and one line to run it, without Bun or install", /25 USDT/.test(await pg.textContent('#cost')) && /percent/.test(await pg.textContent('#cost')) && /Solidity's transfer or send cannot pay it/.test(text) && (await pg.textContent('#one-line')) === RUN_IT && !/\bBun\b/.test(text) && !/npm run site/.test(text), await pg.textContent('#cost'));
+      ok("first page: a cost line for 25 USDT, contracts' BNB, and one line to run it, without Bun or install", /25 USDT lost 0.24 to 0.47 USD/.test(await pg.textContent('#cost')) && /Solidity's transfer or send cannot pay it/.test(text) && (await pg.textContent('#one-line')) === RUN_IT && !/\bBun\b/.test(text) && !/npm run site/.test(text), await pg.textContent('#cost'));
       // The way back: either not paid yet and said so, or paid, with its receipt as the fourth step. Never half of it.
       const unpaid = /Not yet run with real money/.test(await pg.textContent('#pay')); const steps = (await pg.$$('.trail li')).length;
       ok('first page: the way back is called unpaid as long as there is no fourth step', unpaid ? steps === 3 : steps === 4, `${steps} steps`);
@@ -356,10 +425,10 @@ try {
       const wanted = pg.waitForRequest((r) => r.url().endsWith('/clip.mp4'), { timeout: 10000 }).catch(() => null);
       const seen = await pg.$eval('#clip video', async (v) => { try { await v.play(); for (let i = 0; i < 50 && v.currentTime < 0.5; i++) await new Promise((go) => setTimeout(go, 100)); return { at: v.currentTime, secs: v.duration, w: v.videoWidth, h: v.videoHeight }; } catch (e) { return { error: String(e) }; } });
       ok('clip: play loads clip.mp4 past the security policy, and it runs', !!(await wanted) && seen.at >= 0.5 && seen.secs >= 25 && seen.secs <= 30 && seen.w === 600 && seen.h === 800 && errs.length === 0, `${JSON.stringify(seen)} ${errs.join(' | ')}`);
-    } else ok(`phone, ${where}, ${scheme}: no script errors, only BNB node and 1Click`, errs.length === 0 && [...hosts].every((h) => ['127.0.0.1', 'mailslot.test', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${errs.join(' | ')} ${[...hosts].join(', ')}`);
+    } else ok(`phone, ${where}, ${scheme}: no script errors, only BNB node and 1Click`, errs.length === 0 && [...hosts].every((h) => ['127.0.0.1', 'mailslot.test', 'mailslot.nobosslab.com', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${errs.join(' | ')} ${[...hosts].join(', ')}`);
     await pg.close();
   }
-  {
+  if (part(3)) {
     // The clip's file: H.264, no sound, 25 to 30 seconds, under 2 MB, playable from the start (index before the pictures).
     const f = await readFile(join(dist, 'clip.mp4')); const has = (t) => f.indexOf(t) >= 0; const m = f.indexOf('mvhd'); const secs = f.readUInt32BE(m + 20) / f.readUInt32BE(m + 16);
     ok('clip: H.264, no sound track, 25 to 30 seconds, under 2 MB, ready to stream', has('avc1') && !has('mp4a') && !has('soun') && secs >= 25 && secs <= 30 && f.length < 2e6 && f.indexOf('moov') < f.indexOf('mdat'), `${secs} s, ${f.length} bytes`);
@@ -368,7 +437,7 @@ try {
   }
 
   // ---------- Try it with our address ----------
-  {
+  if (part(3)) {
     const pg = await browser.newPage({ viewport: { width: 402, height: 687 }, deviceScaleFactor: 2 });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     const qs = quotes(pg); const cs = calls(pg); let poor = 1;
@@ -415,7 +484,7 @@ try {
   const zec = (zat) => (Number(zat) / 1e8).toFixed(8).replace(/0+$/, '');
 
   // Public mode, 390 px: a live practice quote, the request shown, nobody asked for anything.
-  {
+  if (part(4)) {
     const pg = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     const qs = quotes(pg);
@@ -445,13 +514,13 @@ try {
     ok('public: every button pressed, no wallet was asked to sign or send, no send button appeared', pressed.length >= 10 && asked.e.length === 0 && asked.z.every((m) => ['zcash_requestAccounts', 'zcash_getPublicKey'].includes(m)) && !(await pg.$('#send-btn')) && !(await pg.$('#pay-send')), `${pressed.length} buttons; asked ${asked.z.join(', ')}`);
     ok('public: practice quotes for the way back were all dry', qs.filter((x) => x.swapType === 'EXACT_OUTPUT').length >= 3 && qs.filter((x) => x.swapType === 'EXACT_OUTPUT').every((x) => x.dry === true));
     const wide = await pg.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    ok('pay, public: 390px no sideways scroll, no script errors, only BNB node and 1Click', wide <= 0 && errs.length === 0 && [...hosts].every((h) => ['mailslot.test', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${wide}px ${errs.join(' | ')} ${[...hosts].join(', ')}`);
+    ok('pay, public: 390px no sideways scroll, no script errors, only BNB node and 1Click', wide <= 0 && errs.length === 0 && [...hosts].every((h) => ['mailslot.test', 'mailslot.nobosslab.com', 'bsc-rpc.publicnode.com', '1click.chaindefuser.com'].includes(h)), `${wide}px ${errs.join(' | ')} ${[...hosts].join(', ')}`);
     await pg.locator('#pay').screenshot({ path: `${shots}390-pay-public.png` });
     await pg.close();
   }
 
   // The slot card never shows an address that does not belong to the form.
-  {
+  if (part(4)) {
     const pg = await browser.newPage(); await pg.goto(publicUrl, { waitUntil: 'domcontentloaded' });
     await pg.fill('#ua', OURS.ua); await pg.fill('#backup', OURS.backup); await pg.click('#slot-btn'); await pg.waitForSelector('#slot-out:not([hidden])', { timeout: 15000 });
     ok('slot card: our own example is called ours, not "your slot"', /^Our slot .*Do not pay into it/.test(await pg.textContent('#slot-label')));
@@ -512,7 +581,7 @@ try {
     return { pg, errs, real, before: asked0, button, msg: (await pg.$('#pay-msg')) ? await pg.textContent('#pay-msg') : await pg.textContent('#pay-last'), asked: await pg.evaluate(() => window.__asked) };
   };
   const sends = (r) => r.asked.filter((x) => x.method === 'zcash_sendTransaction');
-  {
+  if (part(4)) {
     const r = await local({ live: true }); const { pg } = r; const q = r.real[0]?.answer.quote;
     ok('pay, local: the button appears after a practice quote, and no wallet was asked until then', r.button && r.before === 0);
     ok('pay, local: one real quote is asked, its real signature is accepted, same receiver, amount and refund', r.real.length === 1 && payLike(r.real[0].asked, false, '5', ua) && !r.real[0].asked.connectedWallets);
@@ -526,7 +595,7 @@ try {
     ok("pay, local: \"Take it from NoirWallet\" takes the account that is not the slot's", (await pg.inputValue('#pay-refund')) === ua && /"Second"/.test(await pg.textContent('#pay-noir-msg')), await pg.textContent('#pay-noir-msg'));
     await pg.close();
   }
-  {
+  if (part(4)) {
     const r = await local({ mode: 'reject' });
     ok('pay, local: declined in the wallet: says nothing was sent, the button stays', /declined\. Nothing was sent/.test(r.msg) && !!(await r.pg.$('#pay-send')), r.msg); await r.pg.close();
     const f = await local({ mode: 'fail' });
@@ -541,7 +610,7 @@ try {
     ok('pay, local: more than 25 USDT: no pay button', !big.button && /at most 25 USDT/.test(await big.pg.textContent('#pay-next'))); await big.pg.close();
   }
   // While the wallet is open: the form is locked, a reload remembers the payment, and nothing leads to a second one.
-  {
+  if (part(4)) {
     const WAIT = { status: 'PENDING_DEPOSIT', updatedAt: '2026-12-24T12:00:00.000Z', swapDetails: {} };
     const r = await local({ mode: 'hold', status: WAIT }); const { pg } = r;
     ok('pay, local: while the wallet is open the form is locked', (await pg.$$eval('#pay-form input, #pay-form textarea, #pay-form button, #pay-send', (xs) => xs.every((x) => x.disabled))) && sends(r).length === 1);
@@ -556,7 +625,7 @@ try {
     ok('pay, local: a receiver changed while the quote was on its way: no quote and no button for the old one', await s.pg.isHidden('#pay-out') && !(await s.pg.$('#pay-send'))); await s.pg.close();
   }
   // What the real extension says (NoirWallet 2.3.0, seen Dec 24), the browser's storage, a second tab, days later.
-  {
+  if (part(4)) {
     const lastMsg = (r) => r.pg.textContent('#pay-last-msg'); const PENDING = { status: 'PENDING_DEPOSIT', updatedAt: '2026-12-24T12:00:00.000Z', swapDetails: {} };
     for (const [name, mode] of [['no answer for five minutes', 'say:Noir Wallet request timed out.'], ["a hardware wallet's tab closed", 'say:User cancelled the transaction'], ['an answer without a transaction id', 'noid']]) {
       const r = await local({ mode, status: PENDING });
@@ -589,11 +658,11 @@ try {
     const z = await local({ before: (pg) => pg.route('https://bsc-rpc.publicnode.com/**', (r) => (r.request().postData().includes('0x3850c7bd') ? r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: `0x${'0'.repeat(448)}` }) }) : r.continue())) });
     ok('pay, local: a pool without a price stops the payment instead of waving it through', /cannot serve as a check/.test(z.msg) && sends(z).length === 0, z.msg); await z.pg.close();
   }
-  {
+  if (part(4)) {
     const r = await local({ after: (j) => { j.quote.depositAddress = 't1cNWxhN6nAu3bX9S2KxqTcDKxgWmRiQtgn'; } });
     ok('pay, local: the t1 address swapped after 1Click signed: refused', /signature does not match/.test(r.msg) && sends(r).length === 0, r.msg); await r.pg.close();
   }
-  {
+  if (part(4)) {
     // Both quotes ask for 100 times the ZEC and call it 5 dollars, signed: only the price from BNB Chain gives it away.
     const pg = await browser.newPage(); const hundred = (j) => { for (const k of ['amountIn', 'minAmountIn']) j.quote[k] = String(BigInt(j.quote[k]) * 100n); };
     await pg.addInitScript(ourKey, pub); await pg.addInitScript(noirStandIn, [OURS.ua, ua, TXID]);
@@ -602,7 +671,7 @@ try {
     await pg.waitForFunction(() => /^Not sent/.test(document.getElementById('pay-msg').textContent), null, { timeout: 30000 }).catch(() => {}); const m = await pg.textContent('#pay-msg');
     ok('pay, local: 100 times the ZEC with an honest look and a signature: refused by the price on BNB Chain', /worth .* on PancakeSwap/.test(m) && (await pg.evaluate(() => window.__asked.every((x) => x.method !== 'zcash_sendTransaction'))), m); await pg.close();
   }
-  for (const [name, alter, re] of [
+  if (part(4)) for (const [name, alter, re] of [
     ['an old quote', (j) => { j.quoteRequest.deadline = j.quote.deadline = '2026-12-24T10:00:00.000Z'; j.timestamp = '2026-12-24T09:00:00.000Z'; }, /deadline/],
     ['an old answer', (j) => { j.timestamp = new Date(Date.now() - 600e3).toISOString(); }, /answer is old/],
     ['another receiver', (j) => { j.quoteRequest.recipient = ACCOUNT; }, /recipient/],
@@ -619,7 +688,7 @@ try {
   }
 
   // ---------- "Run it yourself": site/serve.mjs with Node alone ----------
-  {
+  if (part(3)) {
     const port = 20000 + (process.pid % 20000);
     const child = spawn(process.execPath, [fileURLToPath(new URL('./serve.mjs', import.meta.url))], { env: { PORT: String(port) }, stdio: ['ignore', 'pipe', 'pipe'] });
     try {

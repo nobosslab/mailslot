@@ -6,8 +6,9 @@ const ABC = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 export function unbase58(s, size) { let n = 0n; for (const c of s) n = n * 58n + BigInt(ABC.indexOf(c)); return `0x${n.toString(16).padStart(size * 2, '0')}`; }
 
 // connectedWallets: the addresses that paid the slot. 1Click screens them; its signature does not cover the field, so the contract needs nothing.
-export async function ask({ coin, amount, slot, zcashAddress, dry = false, connectedWallets = [] }) {
-    const r = await fetch('https://1click.chaindefuser.com/v0/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dry, swapType: 'EXACT_INPUT', slippageTolerance: 200, originAsset: ASSET[coin], depositType: 'ORIGIN_CHAIN', destinationAsset: 'nep141:zec.omft.near', amount: String(amount), recipient: zcashAddress, recipientType: 'DESTINATION_CHAIN', refundTo: slot.toLowerCase(), refundType: 'ORIGIN_CHAIN', deadline: new Date(Date.now() + 20 * 60e3).toISOString(), ...(connectedWallets.length ? { connectedWallets } : {}) }) });
+// appFees: [{ recipient: NEAR Intents account, fee: basis points }], a forwarder's reward. Not signed either, but the contract's value rule counts it.
+export async function ask({ coin, amount, slot, zcashAddress, dry = false, connectedWallets = [], appFees = [] }) {
+    const r = await fetch('https://1click.chaindefuser.com/v0/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dry, swapType: 'EXACT_INPUT', slippageTolerance: 200, originAsset: ASSET[coin], depositType: 'ORIGIN_CHAIN', destinationAsset: 'nep141:zec.omft.near', amount: String(amount), recipient: zcashAddress, recipientType: 'DESTINATION_CHAIN', refundTo: slot.toLowerCase(), refundType: 'ORIGIN_CHAIN', deadline: new Date(Date.now() + 20 * 60e3).toISOString(), ...(connectedWallets.length ? { connectedWallets } : {}), ...(appFees.length ? { appFees } : {}) }) });
     const t = await r.json();
     if (!r.ok) throw new Error(t.message ?? r.status);
     return t;
