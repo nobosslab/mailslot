@@ -156,7 +156,7 @@ const uaReceivers = (ua) => uaItems(ua)?.map((r) => r.name) ?? null;
 const linked = (a, b) => a === b || (uaItems(a) ?? []).some((x) => uaItems(b)?.some((y) => y.hex === x.hex));
 function checkBackup(raw) {
   const s = raw.trim();
-  if (!s) return { backup: ZERO, warn: 'No backup. If 1Click ever stops working, money in this slot can never leave it. Nobody can help, not even us.' };
+  if (!s) return { backup: ZERO, note: 'You can leave it empty. But without a backup, money in the slot can never leave it if 1Click stops working. Nobody can help then, not even us.', warn: 'This slot has no backup. If 1Click ever stops working, money in it can never leave it. Nobody can help, not even us.' };
   if (!/^0x[0-9a-fA-F]{40}$/.test(s)) return { err: 'A BNB address is 0x followed by 40 hex characters.' };
   if (!isAddress(s)) return { err: 'The upper and lower case letters do not match the address checksum. Check for a typo.' };
   if (s.toLowerCase() === ZERO) return { backup: ZERO, warn: 'The zero address means no backup: no way out if 1Click stops working.' };
@@ -172,14 +172,15 @@ function showMsg(id, text, kind) {
 let current = null; // { ua, backup, slot }
 let slotRun = 0; // an answer for inputs that have changed since is dropped
 // The address on the card always belongs to what stands in the form: any change takes it off the page.
-function dropSlot() { slotRun++; current = null; for (const id of ['slot-out', 'fwd-out', 'quote-out']) $(id).hidden = true; showMsg('fwd-err', ''); showMsg('quote-err', ''); }
+function dropSlot() { slotRun++; current = null; showMsg('ua-ours', ''); for (const id of ['slot-out', 'fwd-out', 'quote-out']) $(id).hidden = true; showMsg('fwd-err', ''); showMsg('quote-err', ''); }
 
 async function computeSlot() {
   showMsg('slot-err', ''); dropSlot(); const run = slotRun;
   const u = checkUa($('ua').value);
   const b = checkBackup($('backup').value);
   showMsg('ua-msg', u.err, u.err && 'err');
-  showMsg('backup-msg', b.err || b.warn, b.err ? 'err' : b.warn ? 'warn' : '');
+  const calm = u.err && b.note; // no slot yet, so nothing to warn about
+  showMsg('backup-msg', b.err || calm || b.warn, b.err ? 'err' : calm ? '' : b.warn ? 'warn' : '');
   if (u.err || b.err) return null;
   $('ua').value = u.ua;
   const btn = $('slot-btn');
@@ -189,6 +190,7 @@ async function computeSlot() {
     if (run !== slotRun) return null;
     current = { ua: u.ua, backup: b.backup, slot };
     $('slot-label').textContent = u.ua === OURS.ua ? 'Our slot on BNB Chain, as an example. Do not pay into it: the money would be ours' : 'Your slot on BNB Chain';
+    if (u.ua === OURS.ua) showMsg('ua-ours', 'This is OUR address, filled in as an example. For a slot of your own, put your address here.', 'warn');
     $('slot-addr').textContent = slot;
     $('slot-out').hidden = false;
     $('slot-state').textContent = 'Reading balances...';
@@ -442,6 +444,7 @@ async function askUntilFair(s, coin, amount, opts, { connectedWallets, onRefused
 const askedAgain = (n) => (n ? [['Asked again', `The contract refused ${n === 1 ? 'the quote' : `${n} quotes`} before this one: a little too expensive (BadPrice). 1Click's price drifts, so the page asked for another.`]] : []);
 const blockNo = (b) => Number(BigInt(b)).toLocaleString('en-US');
 function showForward(s, coin, amount, simulated, q, sim, extra = []) {
+  $('fwd-label').textContent = simulated ? 'Simulated, because the slot is empty: what forwarding 0.01 BNB would do' : 'Forward now';
   const rows = [
     ['Slot holds', simulated ? 'Nothing. Simulated as if it held 0.01 BNB (a state override in the call, nothing real).' : `${amt(amount)} ${coin}`],
     ['Real quote', `${q.amountInFormatted} ${coin} (${usd(q.amountInUsd)}) for ${q.amountOutFormatted} ZEC (${usd(q.amountOutUsd)}), signed by 1Click at ${q.timestamp}`],
@@ -891,7 +894,7 @@ function init() {
   $('quote-form').addEventListener('submit', (e) => { e.preventDefault(); dryQuote(); });
   $('fwd-btn').addEventListener('click', forwardNow);
   $('ua').addEventListener('input', () => { dropSlot(); const u = checkUa($('ua').value); showMsg('ua-msg', $('ua').value.trim() && u.err ? u.err : '', 'err'); });
-  $('backup').addEventListener('input', () => { dropSlot(); const b = checkBackup($('backup').value); showMsg('backup-msg', b.err || b.warn, b.err ? 'err' : 'warn'); noirBackupNote(''); });
+  $('backup').addEventListener('input', () => { dropSlot(); const b = checkBackup($('backup').value); showMsg('backup-msg', b.err || b.note || b.warn, b.err ? 'err' : b.note ? '' : 'warn'); noirBackupNote(''); });
   $('pay-form').addEventListener('submit', (e) => { e.preventDefault(); payQuote(); });
   $('pay-noir').addEventListener('click', refundFromNoir);
   $('pay-example').addEventListener('click', () => {
@@ -901,7 +904,7 @@ function init() {
   for (const id of ['pay-to', 'pay-amount', 'pay-refund']) $(id).addEventListener('input', () => { dropPay(); showMsg(`${id}-msg`, ''); });
   $('pay-forget').addEventListener('click', () => { keepPay(null); showLast(); });
   showLast(); window.addEventListener('storage', showLast); // paid in another tab
-  showMsg('backup-msg', checkBackup('').warn, 'warn');
+  showMsg('backup-msg', checkBackup('').note, ''); // a warning only for a slot that was computed without one
   if (LOCAL) $('mode').textContent = 'This page runs on your own computer, so it also offers to send from your own wallet: for your own slot and your own payments, after your wallet asks you.';
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

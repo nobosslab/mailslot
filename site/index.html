@@ -85,6 +85,8 @@
     <label for="ua">Shielded Zcash address (unified, starts with u1)</label>
     <textarea id="ua" rows="3" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="u1..."></textarea>
     <p class="msg" id="ua-msg" aria-live="polite"></p>
+    <p class="msg" id="ua-ours" aria-live="polite"></p>
+    <p class="hint">No such address yet? The free phone wallet <a href="https://zodl.com">Zodl</a> shows one under "Receive", as "Shielded Address". It shows a new one each time, and all of them are yours. On a computer, the browser extension <a href="https://zknoir.com">NoirWallet</a> has one, and the button below fills it in.</p>
     <button type="button" id="noir-btn" class="ghost">Fill from NoirWallet</button>
     <p class="msg" id="noir-msg" aria-live="polite"></p>
 
@@ -108,7 +110,7 @@
   </div>
   <p class="msg err" id="slot-err" aria-live="polite"></p>
   <div id="fwd-out" class="card" hidden>
-    <p class="label">Forward now</p>
+    <p class="label" id="fwd-label">Forward now</p>
     <table class="kv"><tbody id="fwd-kv"></tbody></table>
     <div id="fwd-next"></div>
   </div>

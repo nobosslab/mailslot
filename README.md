@@ -16,6 +16,8 @@ Site: https://nobosslab.com/mailslot/
 
 **Start a real payment yourself, without a wallet:** the button "Send 2 real USDT through it now" moves 2 USDT of our own money from our wallet into our own slot, and the page shows the payment, the forward and the ZEC as they happen, each with its transaction. You only start it, the money is ours at both ends. One at a time, 12 a day and 40 in all. With an ordinary BNB Chain wallet you can also send the forward yourself, for about two cents of gas. How it works and what a thief on that server could do: [Our server](#our-server).
 
+The first run that somebody from outside started: December 25, 2026, 20:27 UTC, [2 USDT in](https://bscscan.com/tx/0xa6d2bfc41f897bd397258c975b4074a436b769850872432b9b506937ba70ef5c), 164 seconds later the ZEC. They came through a test of the page that [we pay for](https://poidh.xyz/base/bounty/1632). What they told us is repaired: where to get a Zcash address, a warning that came too early, an example that did not say it was ours, a simulated result without the word in its title.
+
 ## See the page on your own computer
 
 One line, with git and Node. Nothing to install, nothing to build:

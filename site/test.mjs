@@ -100,6 +100,8 @@ try {
     ok(`${width}px refuses a typo`, /checksum/.test(await page.textContent('#ua-msg')));
     await page.fill('#backup', '');
     ok(`${width}px warns about an empty backup`, /never leave/.test(await page.textContent('#backup-msg')));
+    ok(`${width}px but not in the colour of a fault before a slot is computed`, (await page.getAttribute('#backup-msg', 'class')) === 'msg');
+    ok(`${width}px says where to get a u1 address`, /Zodl/.test(await page.textContent('#slot-form')) && !!(await page.$('#slot-form a[href="https://zodl.com"]')));
 
     // The real slot
     await page.fill('#ua', ua);
@@ -330,6 +332,7 @@ try {
     await pg.click('#fwd-btn'); await waitFwd(pg);
     const t = await fwdText(pg); await answered(qs);
     const lastQ = qs[qs.length - 1]; const dep = lastQ?.answer?.quote?.depositAddress; const again = /Asked again/.test(t) ? qs.length > 1 : qs.length === 1;
+    ok('public: the result says in its title that it is simulated', /^Simulated/.test(await pg.textContent('#fwd-label')), await pg.textContent('#fwd-label'));
     ok('public: Forward now on the empty slot simulates 0.01 BNB and the contract accepts', /Simulated as if it held 0\.01 BNB/.test(t) && /The contract accepts this quote/.test(t) && /block [\d,]{9,}/.test(t) && dep && t.includes(dep) && /ZEC/.test(t), t.slice(0, 400) || await pg.textContent('#fwd-err'));
     ok('public: a real quote asked like script/quote.mjs (dry false, 2 percent, 20 minutes, refunds to the slot)', again && qs.every((x) => quoteLike(x) && x.originAsset === 'nep141:bnb.omdep.near' && x.amount === parseEther('0.01').toString() && !x.connectedWallets), `${qs.length} asked, ${JSON.stringify(lastQ ?? {}).slice(0, 200)}`);
     const c = cs[cs.length - 1]; const d = c && decodeFunctionData({ abi: fwdAbi, data: c[0].data });
@@ -449,6 +452,7 @@ try {
     await pg.click('#try-ours');
     await pg.waitForFunction(() => document.getElementById('try-end').textContent || document.getElementById('try-err').textContent, null, { timeout: 70000 });
     const said = await pg.$$eval('#try-list li', (ls) => ls.map((l) => l.textContent)); await answered(qs);
+    ok('try: the filled-in address is called ours, with a warning', /OUR address/.test(await pg.textContent('#ua-ours')) && (await pg.getAttribute('#ua-ours', 'class')) === 'msg warn');
     ok('try: on a phone the answer is on the screen without scrolling', await pg.$eval('#try-out', (e) => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.top < 200; }), `card starts at ${await pg.$eval('#try-out', (e) => Math.round(e.getBoundingClientRect().top))}px of 687`);
     ok('try: a quote under the price rule is refused by the contract, the page says so and asks again', qs.length >= 2 && /The contract refused .*\(BadPrice\)/.test(said[1]), said[1]);
     const lines = said.filter((l) => !/BadPrice/.test(l)); cs.splice(0, qs.length - 1);
