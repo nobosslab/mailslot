@@ -2,7 +2,7 @@
 
 An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
 
-You choose a shielded Zcash address (`u1...`). The factory computes your slot, a plain BNB Chain address. Anybody pays it USDT, USDC or BNB with a normal transfer, even before the slot exists. Anybody can then forward it: the contract accepts only a fresh, signed NEAR Intents 1Click quote for your Zcash address, sends the money to the deposit address 1Click signed for, and the ZEC arrives shielded. In our four finished runs that took 83 to 118 seconds from the forward. A failed swap comes back to the slot by itself.
+You choose a shielded Zcash address (`u1...`). The factory computes your slot, a plain BNB Chain address. Anybody pays it USDT, USDC or BNB with a normal transfer, even before the slot exists. Anybody can then forward it: the contract accepts only a fresh, signed NEAR Intents 1Click quote for your Zcash address, sends the money to the deposit address 1Click signed for, and the ZEC arrives shielded. In our finished runs up to December 26 that took 83 to 220 seconds from the forward. A failed swap comes back to the slot by itself.
 
 The site also goes the other way: "Pay someone on BNB Chain" spends shielded ZEC from NoirWallet and gives the receiver an exact amount of USDT. That part ran with real money once, on Dec 24: exactly 5 USDT to a new address, from the shielded balance.
 
@@ -14,7 +14,7 @@ No operator, no admin key, no upgrade; the contract holds the money until it is 
 
 Site: https://nobosslab.com/mailslot/
 
-**Start a real payment yourself, without a wallet:** the button "Send 2 real USDT through it now" moves 2 USDT of our own money from our wallet into our own slot, and the page shows the payment, the forward and the ZEC as they happen, each with its transaction. You only start it, the money is ours at both ends. One at a time, 12 a day and 40 in all. With an ordinary BNB Chain wallet you can also send the forward yourself, for about two cents of gas. How it works and what a thief on that server could do: [Our server](#our-server).
+**Start a real payment yourself, without a wallet:** the button "Send 2 real USDT through it now" moves 2 USDT of our own money from our wallet into our own slot, and the page shows the payment, the forward and the ZEC as they happen, each with its transaction. You only start it, the money is ours at both ends. One at a time. Visitors can start 4 a day and 15 in all, half an hour apart at least. With an ordinary BNB Chain wallet you can also send the forward yourself, for about two cents of gas. How it works and what a thief on that server could do: [Our server](#our-server).
 
 The first run that somebody from outside started: December 25, 2026, 20:27 UTC, [2 USDT in](https://bscscan.com/tx/0xa6d2bfc41f897bd397258c975b4074a436b769850872432b9b506937ba70ef5c), 164 seconds later the ZEC. They came through a test of the page that [we pay for](https://poidh.xyz/base/bounty/1632). What they told us is repaired: where to get a Zcash address, a warning that came too early, an example that did not say it was ours, a simulated result without the word in its title.
 
@@ -120,7 +120,7 @@ PLAYWRIGHT=/path/to/node_modules/playwright sh site/test.sh    # browser checks 
 
 ## Our server
 
-`live/server.mjs` is what the button talks to, `https://mailslot.nobosslab.com/run`. It asks 1Click for a quote, sends one payment that was signed beforehand on another machine (`live/sign.mjs`), forwards the slot and follows 1Click's status. The limits are in the server, not in the page: one payment at a time, 12 a day, 40 in all. Visitors can start 15 of them, so that some are left for the judges' link. None starts if the worst outcome could bring our total cost past 12 USD. It closes when the network's gas price, the balance or 1Click do not allow a payment.
+`live/server.mjs` is what the button talks to, `https://mailslot.nobosslab.com/run`. It asks 1Click for a quote, sends one payment that was signed beforehand on another machine (`live/sign.mjs`), forwards the slot and follows 1Click's status. The limits are in the server, not in the page: one payment at a time, 12 a day, 40 in all. Visitors can start 4 a day and 15 in all, half an hour apart at least, so that some are left for the judges' link. None starts if the worst outcome could bring our total cost past 12 USD. At what a payment costs now, that limit comes before the 40th. It closes when the network's gas price, the balance or 1Click do not allow a payment.
 
 It holds a key with about a dollar of BNB for gas and those signed payments, nothing else. Every one of them pays 2 USDT into our slot, and the slot pays only 1Click deposits signed for our Zcash address. So whoever steals the server can burn the gas and hurry our own payments along. Anybody can also disturb the slot from outside for a few cents, by forwarding first or by adding dust: then the payment takes longer, and after 20 minutes it is put aside and the next one takes the money along.
 
