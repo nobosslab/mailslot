@@ -47,6 +47,10 @@ try {
       if (JSON.stringify(before) !== JSON.stringify(await state(pg))) errors.push(host + ' pay example changed inputs, prefilled=' + filled);
       if (await pg.isHidden('#pay-out')) errors.push('No example quote ' + await pg.textContent('#pay-err'));
       if (await pg.$('#pay-send')) errors.push(host + ' offered a real payment on an example');
+      if (!await pg.$eval('#pay-out', e => {
+        const { top } = e.getBoundingClientRect();
+        return top >= -1 && top < innerHeight / 3;
+      })) errors.push(host + ' payout example result is out of sight, prefilled=' + filled);
       if (await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth)) errors.push('Overflow at 390px');
     }
     assert.equal(calls.filter(q => q.dry && q.amount === '5000000000000000000').length, 2);

@@ -130,6 +130,13 @@ try {
     assert.equal(await pg.isVisible('#once-local'),false);
     await pg.click('#once-rehearse');
     assert.match(await pg.innerText('#once-play'),/Example only/);
+    assert.equal(await pg.innerText('#once-due'), '8.091354 USDT');
+    assert.match(await pg.innerText('#once-play'), /Two transfers/);
+    assert.match(await pg.innerText('#once-play'), /earlier payment deadline with time zone/);
+    assert.match(await pg.innerText('#once-table'), /Only your receiver enforces this/);
+    assert.match(await pg.innerText('#paid-example'), /keeper script/);
+    assert.match(await pg.innerText('#paid-example'), /simulated funds/);
+    assert.equal(await pg.locator('#paid-example a[href="#pay"]').count(), 1);
     await pg.click('#once-help summary');
     await picture(pg,'rehearsal-'+width);
     await pg.fill('#once-amount','1');

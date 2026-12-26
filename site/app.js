@@ -651,6 +651,7 @@ async function payQuote(example = false) {
     if (example) {
       $('pay-kv').prepend(el('tr', {}, el('th', {}, 'Example only'), el('td', {}, 'Both addresses belong to No Boss Lab. Your form is unchanged.')));
       next.append(el('p', { class: 'small' }, 'There is no pay button on the web or for this example. For a different quote, enter your own details above.'));
+      $('pay-out').scrollIntoView({ block: 'start' });
     } else if (!LOCAL) {
       next.append(el('p', { class: 'small' }, 'It stops here. There is no pay button on the web, so nobody uses a service of ours. To pay for real, run the page on your own computer (the command under "Run it yourself"):'),
         el('pre', { class: 'wrapped' }, el('code', {}, RUN_IT)));

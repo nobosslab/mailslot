@@ -38,9 +38,9 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
         kv('Backup', el('span', { class: 'addr' }, identity.backup)),
       ] : []),
       kv('Estimate', el('span', { class: 'expected' }, b.expected + ' ZEC')),
-      kv('Minimum', b.floor + ' ZEC in the new quote, after 2% slippage'),
+      kv('Minimum', b.floor + ' ZEC after 2% slippage. Only your receiver enforces this.'),
       kv('Swap cost', 'About ' + b.cost + ' USD now, including a ' + b.payoutFee + ' ZEC payout fee. No service fee.'),
-      kv('Gas cap', MAX_BNB + ' BNB from the gas wallet, even if the call reverts'),
+      kv('Gas cap', MAX_BNB + ' BNB from your gas wallet. Failed calls can cost gas.'),
       kv('If refunded', 'Back to this slot. ' + (demo ? '' : 'Fee now ' + b.refund + ' ' + b.coin + '. ') + 'Fee up to ' + b.maxRefund + ' ' + b.coin + ' instead of a payout.'),
       kv('Window', 'Checks must finish and submission must start within one hour. The swap can finish later.'));
     $('once-terms').hidden = false;
@@ -72,7 +72,7 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
     $('once-stage').textContent = label[v.step] || 'Check the receiver.';
     if ($('once-target').textContent !== v.slot) $('once-target').textContent = v.slot;
     $('once-state').textContent = v.until ? 'Exactly ' + v.bill.text + ' ' + v.bill.coin + ' on BNB Chain. Minimum quoted payout ' +
-      v.bill.floor + ' ZEC. Submit by ' + when(v.until) + '. Leave time for five blocks and a price check. Keep the terminal running. To check later, reopen its private link.' :
+      v.bill.floor + ' ZEC. Submit by ' + when(v.until) + ' local time. Give the payer an earlier deadline with a time zone. Leave time for five blocks and a price check. Keep the terminal running. Reopen its private link to check later.' :
       v.cost ? 'Gas used ' + v.cost + ' BNB.' : 'Keep the terminal running. Do not start a second transfer.';
     const tx = $('once-tx');
     tx.replaceChildren();
@@ -145,6 +145,7 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
         if (run !== revision) return;
         const b = terms(spec, a.quote);
         show(b, s, sample || s.ua === OURS.ua);
+        $('once-due').textContent = b.text + ' ' + b.coin;
         $('once-rehearse').hidden = false;
         note('Preview only. Nothing reserved or sent.');
         $('once-terms').focus({ preventScroll: true });

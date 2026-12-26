@@ -19,8 +19,8 @@
 <meta property="og:image:alt" content="8.09 USDT goes into an ordinary BNB address and comes out as shielded ZEC">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
-<link rel="stylesheet" href="style.css?v=invoice2">
-<script type="module" src="app.js?v=invoice2"></script>
+<link rel="stylesheet" href="style.css?v=invoice3">
+<script type="module" src="app.js?v=invoice3"></script>
 </head>
 <body>
 <header class="wrap">
@@ -32,9 +32,9 @@
 <main class="wrap">
 <section id="receive">
   <h2>One automatic invoice</h2>
-  <p id="once-intro">One exact USDT or USDC payment. Keep your computer online for an hour. Use a backup address and BNB for gas.</p>
+  <p id="once-intro">One exact payment. Run Node 22+ in a Mac or Linux terminal for an hour. Use a backup address and BNB for gas.</p>
   <div id="once-setup">
-    <p class="small">Free preview with our addresses. Real swaps and gas cost extra.</p>
+    <p class="small">Free preview with our addresses. You pay for swaps and gas.</p>
   </div>
   <div id="once-live" hidden>
     <p id="once-connect" class="note">Connecting to the receiver on your computer…</p>
@@ -54,13 +54,15 @@
     </div>
     <div id="once-terms" class="card" tabindex="-1" hidden>
       <table class="kv"><tbody id="once-table"></tbody></table>
-      <p class="small">Only this receiver enforces your minimum. It stops on a failed check. Someone else can forward first under the contract’s rules. Gas wallet funding costs extra.</p>
+      <p class="small">Someone else can forward first at a lower rate under the contract’s rules. Funding your gas wallet costs extra.</p>
       <p class="small" id="compare"><a href="#paid-example">See what our 8.091354 USDT bought on Dec 24</a>.</p>
-      <button type="button" class="ghost" id="once-rehearse" hidden>What happens after payment?</button>
+      <button type="button" class="ghost" id="once-rehearse" hidden>What do I send my client?</button>
       <div id="once-play" class="status" hidden>
         <strong>Example only. No funds moved.</strong>
-        <ol class="steps"><li>Your computer checks the total balance after five blocks. Several payments can add up to it. Verify the payer before filling an order.</li><li>It checks sender addresses and the minimum, then simulates the forward.</li><li>After sending, follow the transaction, gas and 1Click status.</li></ol>
-        <p>A failed swap can return to the slot less a fee. The receiver never sends twice.</p>
+        <p>Wait for “Watching for payment”. Allow five blocks and a price check before your local cutoff. Send this to your client.</p>
+        <p>“Send <strong id="once-due"></strong> in one transfer on BNB Chain to [invoice slot] by [earlier payment deadline with time zone].”</p>
+        <ol class="steps"><li>After five blocks your computer checks the total balance. Two transfers can add up to the exact amount. A partial balance can stop the watch.</li><li>If the sender, price and simulation checks pass, the receiver submits once.</li><li>Before delivery, verify who paid and check the ZEC in your wallet. A matching balance alone proves neither.</li></ol>
+        <p>A failed swap may return to the slot less a fee.</p>
       </div>
     </div>
   </div>
@@ -85,11 +87,11 @@
     <p id="once-delivery"></p>
     <button id="once-cancel" type="button" class="ghost" hidden>Stop watching before send</button>
   </div>
-  <p id="setup-guide" class="small">Forward BNB separately. Wrong amount or late? Check your address (the slot) before anyone pays again. Anyone can still forward eligible funds to the fixed destination. Only your backup can withdraw elsewhere.</p>
+  <p id="setup-guide" class="small">Forward BNB separately. Wrong amount or late? Check the slot before anyone pays again. Anyone can forward eligible funds to your fixed address. Only your backup can withdraw elsewhere.</p>
   <p id="own"><a href="#slot">Set up my slot</a> · <a href="#paid-example">Dec 24 receipt</a> · <a href="#live-demo">2 USDT demo</a></p>
   <details id="once-help">
     <summary>Start the receiver on your computer</summary>
-    <p>Use Node 22 or later on macOS or Linux. Inspect the code before funding anything. In a terminal run</p>
+    <p>Inspect the code before funding. Run in a terminal</p>
     <pre class="wrapped"><code>git clone https://github.com/nobosslab/mailslot
 cd mailslot
 npm ci --ignore-scripts --omit=dev
@@ -101,13 +103,14 @@ node site/serve.mjs --receive</code></pre>
 
 <section id="paid-example">
   <h2>Our 8.091354 USDT payment</h2>
-  <p class="label" id="trail-label">Dec 24 · Our funds and our script · 97 seconds to the wallet</p>
+  <p class="label" id="trail-label">Dec 24 · Our funds · 97 seconds to the wallet</p>
   <ol class="trail three">
     <li><strong>Paid in</strong> 8.091354 USDT <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
-    <li><strong>Forwarded</strong> by our script after 14 s <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
+    <li><strong>Forwarded</strong> by our keeper script after 14 s <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
     <li><strong>Arrived</strong> 0.01006362 ZEC 83 s after forwarding <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
   </ol>
-  <p>1Click reported 0.00999362 ZEC. Our wallet received 0.01006362 ZEC. The swap cost about $0.27 plus 0.000024 BNB gas, excluding the cost of funding the slot. <a href="proof.html#attempt-5">Check the receipt</a>.</p>
+  <p>1Click reported 0.00999362 ZEC. Our wallet shows 0.00007 ZEC more. We don’t know why. At 1Click’s prices the wallet received $7.82, so the swap cost about $0.27 plus 0.000024 BNB gas, excluding slot funding. <a href="proof.html#attempt-5">Check the receipt</a>.</p>
+  <p class="small">This used our earlier keeper. The one-invoice receiver has run on a chain copy with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
   <h3>Check the contract with our address</h3>
   <p class="small">Same slot, simulated 0.01 BNB. See a signed quote and what happens if its payment address changes. No wallet, no transfer.</p>
   <div class="row wraps">
