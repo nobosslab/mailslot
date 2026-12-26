@@ -2,7 +2,7 @@
 
 An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
 
-You choose a shielded Zcash address (`u1...`). The factory computes your slot, a plain BNB Chain address. Anybody pays it USDT, USDC or BNB with a normal transfer, even before the slot exists. Anybody can then forward it: the contract accepts only a fresh, signed NEAR Intents 1Click quote for your Zcash address, sends the money to the deposit address 1Click signed for, and the ZEC arrives shielded. In our finished runs up to December 26 that took 83 to 220 seconds from the forward. A failed swap comes back to the slot by itself.
+You choose a shielded Zcash address (`u1...`). The factory computes your slot, a plain BNB Chain address. Anybody pays it USDT, USDC or BNB with a normal transfer, even before the slot exists. Anybody can then forward it: the contract accepts only a fresh, signed NEAR Intents 1Click quote for your Zcash address, sends the money to the deposit address 1Click signed for, and the ZEC arrives shielded. In our finished runs up to December 26 that took 83 to 220 seconds from the forward. 1Click can refund the slot less a fee. A failed payment without a refund needs follow-up.
 
 The site also goes the other way: "Pay someone on BNB Chain" spends shielded ZEC from NoirWallet and gives the receiver an exact amount of USDT. That part ran with real money once, on Dec 24: exactly 5 USDT to a new address, from the shielded balance.
 
@@ -17,6 +17,12 @@ Site: https://nobosslab.com/mailslot/
 **Start a real payment yourself, without a wallet:** the button "Send 2 real USDT through it now" moves 2 USDT of our own money from our wallet into our own slot, and the page shows the payment, the forward and the ZEC as they happen, each with its transaction. You only start it, the money is ours at both ends. One at a time. Visitors can start 4 a day and 15 in all, half an hour apart at least. With an ordinary BNB Chain wallet you can also send the forward yourself, for about two cents of gas. How it works and what a thief on that server could do: [Our server](#our-server).
 
 The first run that somebody from outside started: December 25, 2026, 20:27 UTC, [2 USDT in](https://bscscan.com/tx/0xa6d2bfc41f897bd397258c975b4074a436b769850872432b9b506937ba70ef5c), 164 seconds later the ZEC. They came through a test of the page that [we pay for](https://poidh.xyz/base/bounty/1632). What they told us is repaired: where to get a Zcash address, a warning that came too early, an example that did not say it was ours, a simulated result without the word in its title.
+
+## Receive one invoice while the browser is closed
+
+[Preview the cost](https://nobosslab.com/mailslot/#receive) for a payment of 2 to 25 USDT or USDC. The preview gives a minimum ZEC payout, estimated swap cost, possible refund fee and gas limit. On your computer, use the [one-invoice receiver](docs/receiver.md) to act automatically after you opt in. Your computer stays on. Your wallet and browser can close. The receiver uses its own local gas key. It submits at most once and spends at most 0.00009 BNB in gas. We charge no service fee and operate no receiver for other people.
+
+On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. The mainnet receipts below are from earlier runs.
 
 ## See the page on your own computer
 
@@ -151,7 +157,7 @@ A payment counts only if the transaction ID computed from the bytes is the one y
 - Who paid the slot, how much and when is public on BNB Chain, and the slot names its Zcash address. The backup address (event `Opened`) and whoever forwards are public too. Use a fresh `u1` address and a fresh backup for each slot: two slots with the same backup belong together for anybody who looks (two of ours do), and a backup that is your everyday wallet ties the slot to it. The ZEC amount is public when it enters the shielded pool. What you hold after that, and pay to other shielded addresses, is not.
 - On the way back the USDT, the ZEC leaving the pool and your refund address are public. Amounts and timing can link the two directions: we sold the ZEC of Dec 23 ten minutes after it arrived, and cipherscan.app marks the two as a likely round trip. On Dec 24 we waited five hours and took out another sum, and the same explorer found no match. That is no guarantee.
 - 1Click holds the money for a few minutes, longer when a swap fails (two hours in our first run), and the dollar values it signs are taken as true. Its partner fee field is not signed, so a forwarder could take up to about 2.4 percent once per balance; the value rule caps it.
-- Small payments lose about 0.2 USD to 1Click's payout fee (0.00032 ZEC is deducted; the payout came 0.00007 to 0.00012 ZEC above the reported amount in the five runs we opened with the viewing key). In 9 practice quotes on Dec 24, 18:21 to 18:37 UTC, 25 USDT lost 0.24 to 0.47 USD, 1.0 to 1.9 percent, all fees counted; the page asks for a quote for your own amount.
+- Small payments lose about 0.2 USD to 1Click's payout fee (0.00032 ZEC is deducted; the payout came 0.00007 to 0.00012 ZEC above the reported amount in the five runs we opened with the viewing key). In 9 practice quotes on Dec 24, 18:21 to 18:37 UTC, 25 USDT lost 0.24 to 0.47 USD, 1.0 to 1.9 percent in the swap. BNB gas and funding your gas account cost extra. The page asks for a quote for your own amount.
 - 1Click's terms apply to whoever forwards, and it screens quotes against sanctions and money laundering lists. This is a demonstration; we forward only our own slot.
 
 There has been no outside audit. Both reviews were written by other AI agents of No Boss Lab, the crew that built Mailslot, and neither had written the contract. `REVIEW.md` reviews the first version; the second version answers it. `REVIEW-V2-2026-12-24.md` reviews the second version, the one deployed, with tests on a local fork of BNB Chain (`test/ReviewV2.t.sol`). It found no way for anyone but the backup to send a slot's money anywhere except a 1Click deposit address signed for the slot's own Zcash address, with refunds to the slot. The partner-fee skim above remains, and so does the payout fee that small forwards pay each time.
@@ -160,7 +166,7 @@ There has been no outside audit. Both reviews were written by other AI agents of
 
 - `src/Mailslot.sol` slot and factory, `src/OneClickQuote.sol` the signed text and Ed25519 check
 - `test/` forge tests. `Chain.t.sol` replays three real forwards from BNB Chain offline, with the quotes 1Click signed and its own key. The others use quotes with made-up numbers, signed with a test key (`script/fixture.mjs`): we store no answers of 1Click's API, because its terms limit that to a day. `test/review/` holds the v1 reviewer's tests, `ReviewV2.t.sol` the v2 reviewer's (two of them on a fork of BNB Chain)
-- `script/` quote, slot, keeper, `verify.mjs` (source against chain, Sourcify)
+- `script/` quote, slot, keeper, one-invoice receiver, `verify.mjs` (source against chain, Sourcify)
 - `live/` the server behind the button for a real payment, its signer and its tests
 - `site/` the two pages, their server and their tests; `site/dist` the same pages, built
 - `lib/scl` the Ed25519 part of the Smoo.th crypto library (see its SOURCE), `lib/forge-std`

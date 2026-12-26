@@ -12,7 +12,7 @@ const factory = address('f'), slot = address('e'), alice = address('a'), bob = a
 const coinOf = (map, token) => Object.keys(map).find((k) => map[k] === token);
 const transfer = (from, value, blockNumber = 10000n, logIndex = 0, to = slot) =>
     ({ blockNumber, logIndex, args: { from, to, value } });
-const files = Object.fromEntries(['keeper', 'slot', 'quote'].map((name) =>
+const files = Object.fromEntries(['keeper', 'slot', 'quote', 'history'].map((name) =>
     ['./' + name + '.mjs', readFileSync(new URL(name + '.mjs', import.meta.url), 'utf8')]));
 
 async function run({ balances = {}, logs, outgoing, env = {}, failQuote, readError, receipt, passes = 1, simulated = slot,

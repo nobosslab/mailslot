@@ -519,7 +519,14 @@ try {
     // A visitor presses every button there is, with both wallets installed.
     await pg.fill('#backup', backup); await pg.click('#slot-btn'); await pg.waitForSelector('#slot-out:not([hidden])', { timeout: 15000 });
     const pressed = await pg.$$eval('button', (bs) => bs.map((b) => b.id || b.dataset.copy));
-    for (const h of await pg.$$('button')) { if (await h.isVisible().catch(() => false)) { await h.click({ timeout: 70000 }).catch(() => {}); await pg.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => b.disabled), null, { timeout: 70000 }).catch(() => {}); } }
+    // The local receiver's consent button stays disabled and hidden on the public page.
+    for (const h of await pg.$$('button')) {
+      if (!(await h.isVisible().catch(() => false))) continue;
+      await h.click({ timeout: 70000 });
+      await pg.waitForFunction(() => ![...document.querySelectorAll('button:disabled')].some((b) => b.getClientRects().length), null, { timeout: 70000 });
+    }
+    ok('public: no receiver watch, gas wallet or consent button after trying every visible action',
+      await pg.isHidden('#once-local') && await pg.isHidden('#once-tracking') && await pg.isHidden('#once-arm') && await pg.isDisabled('#once-arm'));
     const asked = await pg.evaluate(() => ({ z: [...new Set(window.__asked.map((x) => x.method))], e: window.__eth.map((x) => x.method) }));
     ok('public: every button pressed, no wallet was asked to sign or send, no send button appeared', pressed.length >= 10 && asked.e.length === 0 && asked.z.every((m) => ['zcash_requestAccounts', 'zcash_getPublicKey'].includes(m)) && !(await pg.$('#send-btn')) && !(await pg.$('#pay-send')), `${pressed.length} buttons; asked ${asked.z.join(', ')}`);
     ok('public: practice quotes for the way back were all dry', qs.filter((x) => x.swapType === 'EXACT_OUTPUT').length >= 3 && qs.filter((x) => x.swapType === 'EXACT_OUTPUT').every((x) => x.dry === true));

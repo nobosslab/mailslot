@@ -102,3 +102,14 @@ footer p { margin: 4px 0; }
 
 .kv td { overflow-wrap: anywhere; word-break: break-word; }
 .steps li, .card p { overflow-wrap: anywhere; }
+
+#receive .sum { flex: 1 1 170px; min-width: 0; }
+#receive label { margin-top: 0; }
+#receive select { background: var(--card); color: var(--fg); padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font: 15px/1.4 var(--mono); min-height: 43px; }
+#receive details { margin: 20px 0 0; }
+#receive summary { color: var(--link); cursor: pointer; }
+#receive code, #receive td { overflow-wrap: anywhere; }
+#once-table { table-layout: fixed; }
+#receive [hidden] { display: none; }
+#receive .row.wraps { align-items: flex-end; }
+#once-confirm button:disabled { cursor: not-allowed; }
