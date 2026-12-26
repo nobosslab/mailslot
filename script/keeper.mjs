@@ -1,38 +1,99 @@
-// Forwards what lies in one slot. PRIVATE_KEY=0x... node script/keeper.mjs FACTORY ZCASH_ADDRESS BACKUP (any account with a cent of BNB)
-// Needs no permission: any account with a cent of BNB can do this for any slot.
-//   WATCH=60           stays and looks every 60 seconds, until you stop it
-//   FEE_TO=you.near    a forwarder's own reward, taken by 1Click out of the swap and paid to this NEAR Intents account.
-//   FEE_BPS=30         How much, in hundredths of a percent, 100 at most. The contract refuses a quote that is worth less
-//                      than 98.5 percent, reward included, so a greedy forwarder gets nothing. We take none.
-import { createWalletClient, http, formatUnits, formatEther } from 'viem';
+// PRIVATE_KEY=0x... node script/keeper.mjs FACTORY ZCASH_ADDRESS BACKUP
+// WATCH=60 repeats after each pass. FEE_TO and FEE_BPS request a forwarding fee.
+// PAYERS_BNB, PAYERS_USDT, PAYERS_USDC can name the known senders for one coin.
+// PAYERS is a fallback when a coin's senders cannot be determined from logs.
+import { createWalletClient, http, formatUnits, formatEther, isAddress } from 'viem';
 import { bsc } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ask, toQuote, TOKEN } from './quote.mjs';
-import { factoryAbi, holds, payers, pub, slotOf } from './slot.mjs';
-const [factory, ua, backup] = process.argv.slice(2); const account = privateKeyToAccount(process.env.PRIVATE_KEY);
-const w = createWalletClient({ account, chain: bsc, transport: http(process.env.BSC_RPC_URL ?? 'https://bsc-rpc.publicnode.com') });
-const watch = Number(process.env.WATCH ?? 0); const fee = Number(process.env.FEE_BPS ?? 30); const to = process.env.FEE_TO;
+import { factoryAbi, balance, coins, historyWindow, payers, pub, slotOf } from './slot.mjs';
+
+const [factory, ua, backup] = process.argv.slice(2);
+const watch = Number(process.env.WATCH ?? 0);
+const fee = Number(process.env.FEE_BPS ?? 30);
+const to = process.env.FEE_TO;
 if (to && !(Number.isInteger(fee) && fee >= 1 && fee <= 100)) throw new Error('FEE_BPS must be 1 to 100');
-if (watch && !(watch >= 10)) throw new Error('WATCH must be 10 seconds or more');
-const slot = await slotOf(factory, ua, backup);
-async function forward(coin, amount) {
-    // 1Click's terms want the originator visible: the payers go along openly, as connectedWallets.
-    const from = [...new Set([...(process.env.PAYERS ?? '').split(',').filter(Boolean).map((x) => x.toLowerCase()), ...await payers(slot, coin)])];
-    console.log(`${coin} paid by ${from.length ? from.join(', ') : 'nobody named (set PAYERS for plain BNB transfers)'}`);
-    const a = await ask({ coin, amount, slot, zcashAddress: ua, connectedWallets: from, appFees: to ? [{ recipient: to, fee }] : [] }); const q = toQuote(a);
-    console.log(`${formatUnits(amount, 18)} ${coin} = ${q.amountInUsd} USD -> ${q.amountOutFormatted} ZEC = ${q.amountOutUsd} USD, deposit ${q.depositAddress}${to ? `, ${fee / 100} percent of it to ${to}` : ''}`);
-    const { request } = await pub.simulateContract({ account, address: factory, abi: factoryAbi, functionName: 'openAndForward', args: [ua, backup, TOKEN[coin], q] });
-    const hash = await w.writeContract(request); const r = await pub.waitForTransactionReceipt({ hash });
-    console.log(r.status, hash, 'gas', r.gasUsed, formatEther(r.gasUsed * r.effectiveGasPrice), 'BNB');
+if (watch !== 0 && !(Number.isInteger(watch) && watch >= 10 && watch * 1000 <= 2147483647)) {
+    throw new Error('WATCH must be 0 for one pass or 10 to 2147483 whole seconds');
 }
+const history = historyWindow();
+function named(key) {
+    if (!process.env[key]) return null;
+    const list = process.env[key].split(',').map((x) => x.trim());
+    if (list.some((a) => !isAddress(a) || a.toLowerCase() === TOKEN.BNB)) {
+        throw new Error(key + ' must be a comma-separated list of nonzero BNB Chain addresses');
+    }
+    return [...new Set(list.map((x) => x.toLowerCase()))];
+}
+const fallback = named('PAYERS');
+const manual = Object.fromEntries(coins.map((coin) => [coin, named('PAYERS_' + coin)]));
+const account = privateKeyToAccount(process.env.PRIVATE_KEY);
+const w = createWalletClient({ account, chain: bsc, transport: http(process.env.BSC_RPC_URL ?? 'https://bsc-rpc.publicnode.com') });
+const slot = await slotOf(factory, ua, backup);
+const reason = (e) => e?.shortMessage ?? e?.message ?? String(e);
+
+async function senders(coin, amount, head) {
+    if (manual[coin]) return manual[coin];
+    try {
+        return await payers(slot, coin, amount, head, history);
+    } catch (e) {
+        if (fallback) {
+            console.warn(coin, reason(e), 'using the addresses in PAYERS');
+            return fallback;
+        }
+        throw new Error(reason(e) + '. Check the senders and set PAYERS_' + coin + ' or use a node with the full history');
+    }
+}
+
+// One signer for all three assets. A missing receipt is different from a
+// refused quote. It could mean the transaction went out. Do not retry blindly.
+class UncertainWrite extends Error {}
+const paused = new Set();
+async function forward(coin) {
+    const head = await pub.getBlockNumber({ cacheTime: 0 });
+    const amount = await balance(slot, coin, head);
+    if (!amount) return;
+    const from = await senders(coin, amount, head);
+    console.log(coin, 'connectedWallets', from.join(', '));
+    const a = await ask({ coin, amount, slot, zcashAddress: ua, connectedWallets: from, appFees: to ? [{ recipient: to, fee }] : [] });
+    const q = toQuote(a);
+    console.log(`${formatUnits(amount, 18)} ${coin} = ${q.amountInUsd} USD -> ${q.amountOutFormatted} ZEC = ${q.amountOutUsd} USD, deposit ${q.depositAddress}${to ? `, requested ${fee / 100} percent for ${to}` : ''}`);
+    const { request, result } = await pub.simulateContract({ account, address: factory, abi: factoryAbi,
+        functionName: 'openAndForward', args: [ua, backup, TOKEN[coin], q] });
+    if (result?.toLowerCase() !== slot.toLowerCase()) throw new Error('simulation did not return this slot');
+    let hash, receipt;
+    try {
+        hash = await w.writeContract(request);
+        if (!/^0x[0-9a-f]{64}$/i.test(hash)) throw new Error('no transaction hash');
+        receipt = await pub.waitForTransactionReceipt({ hash, timeout: 120000 });
+        if (receipt?.transactionHash?.toLowerCase() !== hash.toLowerCase() ||
+            !['success', 'reverted'].includes(receipt.status)) throw new Error('no matching receipt');
+    } catch (e) {
+        throw new UncertainWrite(`${coin} send status unknown. Check ${hash ?? 'the signing account'} before restarting. ${reason(e)}`);
+    }
+    const cost = typeof receipt.gasUsed === 'bigint' && typeof receipt.effectiveGasPrice === 'bigint'
+        ? formatEther(receipt.gasUsed * receipt.effectiveGasPrice) + ' BNB' : 'unknown cost';
+    console.log(coin, receipt.status, hash, 'gas', receipt.gasUsed, cost);
+    if (receipt.status === 'reverted') {
+        // A mined revert costs gas. Never repeat it on a timer.
+        paused.add(coin);
+        throw new Error('transaction reverted. Review it before restarting this coin');
+    }
+}
+
 if (watch) console.log(`watching ${slot} every ${watch} seconds`);
 for (;;) {
-    try {
-        for (const [coin, amount] of Object.entries(await holds(slot))) if (amount) await forward(coin, amount);
-    } catch (e) {
-        if (!watch) throw e;
-        console.log('not this time:', e.shortMessage ?? e.message); // too expensive, too small, a node or 1Click away: the money stays in the slot
+    for (const coin of coins) {
+        if (paused.has(coin)) continue;
+        try {
+            await forward(coin);
+        } catch (e) {
+            if (e instanceof UncertainWrite) throw e;
+            console.error(coin, 'not forwarded:', reason(e));
+            if (!watch) process.exitCode = 1;
+        }
     }
+    if (paused.size === coins.length) throw new Error('all three coins paused after reverts');
     if (!watch) break;
-    await new Promise((r) => setTimeout(r, watch * 1000));
+    await new Promise((resolve) => setTimeout(resolve, watch * 1000));
 }

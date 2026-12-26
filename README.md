@@ -54,7 +54,7 @@ Earlier runs on the first version, including one 1Click refunded when ZEC moved 
 
 The contract refuses: another Zcash address or any changed field, a quote older than 15 minutes, a deadline that would let 1Click hold a failed swap more than 3 hours past its usual 3 days, slippage outside 0.3 to 3 percent, less than 98.5 percent of the signed dollar value in (counting the signed payout fee), anything but the whole balance, a refund fee over 2 percent, a deposit address used before.
 
-**The backup can withdraw the entire balance of any asset at any time**, even while 1Click is working. Use only a key you control. Either a BNB Chain account (`rescue`) or the key of a transparent Zcash address: the Zcash wallet signs `rescueText(token, to)` as an ordinary "Zcash Signed Message" and anybody submits it to `rescueSigned`, checked with `ecrecover`. Backup zero means no way out.
+**The backup can withdraw the entire balance of any asset at any time**, even while 1Click is working. Use only a key you control. Either a BNB Chain account (`rescue`) or the key of a transparent Zcash address: the Zcash wallet signs `rescueText(token, to)` as an ordinary "Zcash Signed Message" and anybody submits it to `rescueSigned`, checked with `ecrecover`. If 1Click stops for good, only the backup can get money out of the slot. In a slot made without a backup (the zero address) it then stays for ever.
 
 ## Contracts and scripts
 
@@ -84,9 +84,7 @@ Forward it (any account with a few cents of BNB for gas; the money can only go w
 PRIVATE_KEY=0x... node script/keeper.mjs 0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7 u1YOUR_ADDRESS 0xYOUR_BACKUP
 ```
 
-The keeper reads the balances, finds who paid (token Transfer events; name payers of plain BNB with `PAYERS=0x...,0x...`), asks 1Click for a quote that names them as `connectedWallets` so 1Click can screen the real originators, simulates the call and sends it. `BSC_RPC_URL` picks another RPC; free ones read only a few hours of events.
-
-If 1Click's quote is a little too expensive at that moment, the contract refuses it (`BadPrice`) and the keeper stops with that error: run it again a minute later. Or let it stay: `WATCH=60` looks every 60 seconds and forwards what has come in, until you stop it.
+The keeper checks BNB, USDT and USDC, finds who paid from the token transfers, asks 1Click for a quote, simulates the call and sends it. If the price is a little off, it says so: run it again a minute later, or let it stay with `WATCH=60`. Settings, plain BNB and what it cannot know: [docs/keeper.md](docs/keeper.md).
 
 A keeper for others can earn: `FEE_TO=you.near FEE_BPS=30` asks 1Click to take 0.3 percent out of the swap for this NEAR Intents account. The contract is the limit, not our goodwill: what arrives plus the payout fee must be worth 98.5 percent of what was paid in, reward included, else it refuses. In practice quotes on Dec 25 0.3 percent passed, and 1 percent only just. Tested on a copy of BNB Chain, not yet with real money. Our own keeper takes nothing.
 
@@ -117,7 +115,7 @@ Run `node --test site/offline.test.mjs` with no installation or network. The sev
 
 ```sh
 sh site/build.sh
-PLAYWRIGHT=/path/to/node_modules/playwright sh site/test.sh    # 188 checks in a minute, live quotes, sends nothing
+PLAYWRIGHT=/path/to/node_modules/playwright sh site/test.sh    # browser checks with live quotes, no transfers
 ```
 
 ## Our server

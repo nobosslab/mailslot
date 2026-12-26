@@ -26,7 +26,7 @@
 <header class="wrap">
   <p class="kicker">Mailslot. BNB Privacy Hackathon, ZEC track</p>
   <h1>Get paid on BNB Chain. Hold shielded ZEC.</h1>
-  <p class="lead">One BNB Chain address for invoices. A client pays USDT, USDC or BNB. You receive shielded ZEC.</p>
+  <p class="lead">One BNB Chain address for your invoices. Clients pay USDT, USDC or BNB. Anyone can forward the money, and it reaches you as shielded ZEC. Until somebody does, it waits in the slot.</p>
   <p class="label" id="trail-label">Our money, both ways · Dec 24</p>
   <ol class="trail">
     <li><strong>Paid in</strong> 8.09 USDT from our swap <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
@@ -92,8 +92,7 @@
 
     <label for="backup">Backup BNB address (optional)</label>
     <input id="backup" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x...">
-    <p class="hint"><strong>The backup can withdraw the entire balance at any time.</strong> Choose a fresh address you control. It is public. A BNB wallet can call <code>rescue</code>, or a Zcash wallet can sign a message for <code>rescueSigned</code>.</p>
-    <p class="hint">Did an example fill this form for you? Check the backup of any saved slot. If it belongs to us, make a new slot with your own backup before sharing it.</p>
+    <p class="hint"><strong>The backup can withdraw the entire balance at any time.</strong> Choose a fresh address you control. It is public. If 1Click stops, only the backup can recover funds left in the slot. A BNB wallet can call <code>rescue</code>, or a Zcash wallet can sign a message for <code>rescueSigned</code>.</p>
     <p class="msg" id="backup-msg" aria-live="polite"></p>
     <button type="button" id="noir-backup-btn" class="ghost">Use my NoirWallet key as backup</button>
     <p class="msg" id="noir-backup-msg" aria-live="polite"></p>
