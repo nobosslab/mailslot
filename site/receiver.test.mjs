@@ -92,7 +92,8 @@ async function tab(local, width, outcome = 'SUCCESS') {
       const q = req.postDataJSON();
       assert.equal(q.dry,true);
       dry.push(q);
-      return reply({ quote:quote() });
+      assert.equal(q.amount, '8091354000000000000');
+      return reply({ quote: { ...quote(), amountIn: q.amount, amountInUsd: '8.09', amountOutUsd: '7.82', amountOut: '1006362', minAmountOut: '986235' } });
     }
     if (u.hostname === 'mailslot.nobosslab.com' && req.method() === 'GET') return reply({ open:false,now:Date.now() });
     external.push(u.origin);
@@ -118,7 +119,12 @@ try {
     const pg = await tab(false,width);
     await pg.click('#once-sample');
     await pg.waitForSelector('#once-terms');
-    assert.match(await pg.innerText('#once-table'), /0\.0120981 ZEC/);
+    assert.match(await pg.innerText('#once-table'), /8\.091354 USDT/);
+    assert.match(await pg.innerText('#once-table'), /0\.00986235 ZEC/);
+    assert.match(await pg.innerText('#once-table'), /0\.27 USD/);
+    assert.ok(await pg.isHidden('#once-preview'));
+    assert.equal(await pg.locator('#compare a').getAttribute('href'), '#paid-example');
+    assert.ok(await pg.$eval('#once-terms', e => e.getBoundingClientRect().top < 80));
     assert.match(await pg.innerText('#once-table'), /0\.00009 BNB/);
     assert.equal(await pg.isVisible('#once-arm'),false);
     assert.equal(await pg.isVisible('#once-local'),false);
@@ -137,6 +143,7 @@ try {
   console.log('PASS public site dry quotes only, both widths, invalid amount and sample');
   const pg = await tab(true,390);
   await pg.waitForSelector('#once-local');
+  assert.equal(await pg.inputValue('#once-amount'), '10');
   assert.equal(new URL(pg.url()).hash,'#receive');
   assert.equal(await pg.innerText('#once-gas'),gas);
   assert.equal(await pg.isVisible('#once-sample'),false);

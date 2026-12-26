@@ -113,3 +113,39 @@ footer p { margin: 4px 0; }
 #receive [hidden] { display: none; }
 #receive .row.wraps { align-items: flex-end; }
 #once-confirm button:disabled { cursor: not-allowed; }
+/* Keep the free invoice preview in place while the separate payment demo loads. */
+header.wrap { padding-top: 28px; padding-bottom: 18px; }
+header .lead { margin-bottom: 8px; }
+header .small, #receive p, #paid-example p { margin: 8px 0; }
+#receive { padding: 22px 0; }
+#receive h2 { font-size: 23px; }
+#once-inputs > .row:not([hidden]) { max-width: 470px; }
+#once-inputs input, #once-inputs select { min-height: 44px; font-size: 16px; }
+#once-sample, #once-preview, #try-ours, #live-btn { min-height: 46px; }
+#once-sample { font-size: 16px; padding-inline: 22px; }
+#once-sample:focus-visible, #receive :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+body:not(:has(#slot-out:not([hidden]))) #once-sample:not([hidden]) + #once-preview { display: none; }
+#receive:has(#once-tracking:not([hidden])) :is(#own, #setup-guide) { display: none; }
+#once-terms { scroll-margin-block: 12px; }
+#once-table tr:first-child td { font-weight: 650; }
+#once-table tr:has(.expected) td { font-weight: 700; color: var(--ok); font-size: 19px; }
+#once-rehearse { margin-top: 4px; }
+#receive #setup-guide { margin-top: 14px; }
+#receive #own, #receive details { margin: 10px 0 0; font-size: 15px; }
+#live-demo:not([data-local]):has(#live-btn[hidden]) #mode { display: none; }
+.trail.payout li { border-top: 1px solid var(--line); }
+.trail.payout strong::before { content: ''; }
+#recording { padding-top: 0; }
+@media (max-width: 520px) {
+  header.wrap { padding-top: 16px; padding-bottom: 6px; }
+  #receive { padding-top: 14px; }
+  #receive h2 { font-size: 20px; margin-bottom: 6px; }
+  #receive #once-intro { font-size: 16px; line-height: 1.4; }
+  #once-inputs > .row { margin-top: 10px; }
+  #once-sample, #once-preview, #live-btn, #try-ours { width: 100%; padding-inline: 7px; }
+  #once-terms { padding: 10px 12px; }
+  #once-terms th { width: 30%; }
+  #once-terms td { line-height: 1.4; }
+  #once-terms th, #once-terms td { padding-block: 5px; }
+  #receive .sum { flex: 1 1 110px; }
+}

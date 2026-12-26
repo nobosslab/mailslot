@@ -433,7 +433,11 @@ async function askServer(body) {
 }
 const SHUT = { gap: 'Visitors can start one every half hour.', day: 'Enough for today.', total: 'All of these payments have been made.', money: 'Our wallet for this is empty right now.' };
 function showButton() {
-  const b = $('live-btn'); const v = live; b.hidden = !v || !(v.open || v.run || v.last); if (b.hidden) return;
+  const b = $('live-btn'); const v = live; b.hidden = !v || !(v.open || v.run || v.last);
+  if (b.hidden) {
+    $('live-shut').textContent = 'Our payment demo is unavailable. Reload to check again. The invoice preview works separately.';
+    return;
+  }
   b.disabled = false; b.textContent = v.run ? 'Watch the payment that is on its way' : v.open ? 'Send 2 real USDT through it now' : 'Show the last real payment';
   $('live-hand-row').hidden = !(v.open && !v.run && window.ethereum?.request);
   $('live-shut').textContent = v.open || v.run ? '' : `${SHUT[v.why] || 'New payments are paused right now.'}${isTime(v.next) ? ` The next one can start at ${clock(v.next)}.` : ''}`;
@@ -479,7 +483,7 @@ async function startLive() {
     } else await askServer();
     watch = true; showButton(); showRun(); $('live-out').scrollIntoView({ block: 'nearest' });
     if (live.run) followLive(); else watch = false;
-  } catch { showMsg('live-msg', 'Our server does not answer right now. The check below works without it.', 'err'); } finally { showButton(); }
+  } catch { showMsg('live-msg', 'Our server does not answer right now. The invoice preview works separately.', 'err'); } finally { showButton(); }
 }
 // The forward of our own payment by the visitor's own wallet: it pays the gas and can send the money only to our Zcash address.
 function canForward(r) {
@@ -529,7 +533,7 @@ async function tryOurs() {
       const bad = await simulate(s, 'BNB', { ...q, depositAddress: d.slice(0, -1) + (d.endsWith('0') ? '1' : '0') }, { override });
       say('The same quote with one digit of the payment address changed: ', el('strong', {}, bad.ok ? 'accepted. It should not be' : `refused, ${bad.name || 'reason unknown'}`), '.');
     }
-    $('try-end').textContent = 'Nothing was sent. We simulated a balance of 0.01 BNB in our slot. Your form is unchanged.';
+    $('try-end').textContent = `Nothing was sent. With 0.01 simulated BNB, the difference was about ${usd(Number(q.amountInUsd) - Number(q.amountOutUsd))} before gas.`;
     show();
   } catch (e) {
     showMsg('try-err', `The check stopped: ${e.message}`, 'err');
@@ -537,7 +541,7 @@ async function tryOurs() {
     btn.disabled = false; btn.textContent = TRY_LABEL;
   }
 }
-const TRY_LABEL = 'Try it with our address, no wallet needed';
+const TRY_LABEL = 'Check a 0.01 BNB quote';
 
 // ---------- pay someone on BNB Chain ----------
 // Shielded ZEC out of the wallet, an exact amount of USDT to the receiver: a 1Click EXACT_OUTPUT quote that refunds to the
@@ -621,8 +625,8 @@ function showPay(p, q) {
     ['Receiver gets', `exactly ${p.amount} USDT on BNB Chain, at ${p.to}`],
     ['You pay', `${zecs(q.amountIn)} ZEC (${usd(q.amountInUsd)}) from your shielded balance, plus the Zcash network fee your wallet shows`],
     ['Price', `${(Number(p.amount) / Number(zecs(q.amountIn))).toFixed(0)} USDT for 1 ZEC, all of 1Click's costs included. ${q.price ? `PancakeSwap says ${q.price.toFixed(0)}` : 'PancakeSwap could not be asked'}`],
-    ['Left over', `Up to about ${zecs(spare)} ZEC of that is a reserve for price moves. ${spare > fee ? `What is not used comes back to your u1 address, minus 1Click's refund fee of ${zecs(fee)} ZEC.` : `1Click's refund fee is ${zecs(fee)} ZEC, more than that reserve, so do not count on getting it back.`}`],
-    ['If it fails', `The ZEC comes back to your u1 address, minus the refund fee, after the ${PAY_MINUTES} minutes this page asks for. 1Click's signature itself only names a limit of 3 days.`],
+    ['Left over', `Up to about ${zecs(spare)} ZEC of that is a reserve for price moves. ${spare > fee ? `A refund of unused funds goes to your u1 address, less 1Click's fee of ${zecs(fee)} ZEC.` : `1Click's refund fee is ${zecs(fee)} ZEC, more than that reserve, so do not count on getting it back.`}`],
+    ['If it fails', `A refund would go to your u1 address less a fee. The ${PAY_MINUTES}-minute request and 1Click's signed 3-day limit guarantee neither a refund nor its timing. Contact 1Click if a swap fails without a refund.`],
     ['Estimated time', `about ${Math.max(1, Math.round(q.timeEstimate / 60))} minutes, most of it waiting for Zcash`],
     ['Refund address', p.refund],
     q.depositAddress ? ['Signed by 1Click', `${q.timestamp}, pay to ${q.depositAddress}. This page checked the signature.`] : ['Asked at', `${q.timestamp} (practice quote, no address to pay)`],
@@ -846,7 +850,7 @@ function init() {
   $('try-ours').addEventListener('click', tryOurs);
   $('live-btn').addEventListener('click', startLive); $('live-forward').addEventListener('click', forwardOurs);
   if (LOCAL) $('live-btn').hidden = true; // our server answers the public page only
-  else { askServer().then(showButton, () => { $('live-btn').hidden = true; }); setInterval(() => { if (watch) showRun(); }, 1000); }
+  else { askServer().then(showButton, showButton); setInterval(() => { if (watch) showRun(); }, 1000); }
   $('slot-form').addEventListener('submit', (e) => { e.preventDefault(); computeSlot(); });
   $('noir-btn').addEventListener('click', fillFromNoir);
   $('noir-backup-btn').addEventListener('click', backupFromNoir);
@@ -861,6 +865,10 @@ function init() {
   $('pay-forget').addEventListener('click', () => { keepPay(null); showLast(); });
   showLast(); window.addEventListener('storage', showLast); // paid in another tab
   showMsg('backup-msg', checkBackup('').note, ''); // a warning only for a slot that was computed without one
-  if (LOCAL) $('mode').textContent = 'This page runs on your own computer, so it also offers to send from your own wallet: for your own slot and your own payments, after your wallet asks you.';
+  if (LOCAL) {
+    $('live-title').textContent = 'Your local wallet';
+    $('mode').textContent = 'On this computer you can send from your own wallet after it asks you to confirm.';
+    $('live-demo').setAttribute('data-local', '1');
+  }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

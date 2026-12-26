@@ -1,5 +1,5 @@
 // Serves site/dist on a random localhost port and opens both pages in headless Chromium.
-// index.html: the first screen (steps, "Try it with our address"), the clip, the slot, the dry quote, the NoirWallet buttons
+// index.html: the invoice preview, the two separate receipt paths, the clip, the slot, the dry quote, the NoirWallet buttons
 // (missing, and with a stand-in provider in the shape of NoirWallet's), "Forward now" and "Pay someone", each in
 // public mode (served as http://mailslot.test, mapped to 127.0.0.1) and in local mode with a stand-in wallet that records
 // what it is asked and answers with a fake hash. proof.html: the live statuses and the source line. Last, site/serve.mjs, as a
@@ -81,11 +81,11 @@ try {
     page.on('request', (r) => { asked.add(r.url()); const h = new URL(r.url()).host; if (!h.startsWith('127.0.0.1')) outside.add(h); });
     await page.goto(url, { waitUntil: 'networkidle' });
 
-    // First screen: three linked steps, and the button in view without scrolling
+    // The inbound receipt has three steps. The payout has a separate receipt.
     const links = await page.$$eval('.trail a.tx', (as) => as.map((x) => x.href));
-    ok(`${width}px first screen: the steps with the right transactions`, links.join(' ') === TRAIL.join(' ') && (await page.$$('.trail li')).length === TRAIL.length, links.map((l) => l.slice(-6)).join(' '));
-    const bottom = await page.evaluate(() => document.getElementById('try-ours').getBoundingClientRect().bottom);
-    ok(`${width}px first screen: "Try it with our address" is in view at once`, bottom > 0 && bottom <= (width < 500 ? 660 : 720), `ends at ${Math.round(bottom)}px`);
+    ok(`${width}px recorded transfers link to the right transactions`, links.join(' ') === TRAIL.join(' ') && (await page.$$('.trail li')).length === TRAIL.length, links.map((l) => l.slice(-6)).join(' '));
+    const bottom = await page.evaluate(() => document.getElementById('once-sample').getBoundingClientRect().bottom);
+    ok(`${width}px first screen: free invoice preview is in view at once`, bottom > 0 && bottom <= (width < 500 ? 660 : 720), `ends at ${Math.round(bottom)}px`);
     await page.screenshot({ path: `${shots}${width}-first.png` });
     const clip = await page.$eval('#clip', (f) => { const v = f.querySelector('video'); const b = v.getBoundingClientRect(); return { top: b.top, w: Math.round(b.width), h: Math.round(b.height), preload: v.preload, controls: v.controls, inline: v.playsInline, auto: v.autoplay, src: v.src, poster: v.poster, text: f.innerText.replace(/\s+/g, ' ') }; });
     ok(`${width}px clip: below the button, with controls, loads nothing by itself, wide enough to read`, clip.top > bottom && clip.controls && clip.preload === 'none' && clip.inline && !clip.auto && clip.w >= 300 && Math.abs(clip.h / clip.w - 4 / 3) < 0.02 && ![...asked].some((u) => /\.mp4/.test(u)) && asked.has(clip.poster), `${clip.w}x${clip.h}px, starts at ${Math.round(clip.top)}px`);
@@ -242,8 +242,11 @@ try {
     const f = { hash: TX('e'), deposit: '0xEFA90d20f95B607658f6890104e4f3F19CaeB537', at: at + 9e3, own: true, sent: true };
     door.posts = []; door.says = () => ({ open: true, last: lastRun });
     await page.goto(`${publicUrl}?for=word`, { waitUntil: 'networkidle' });
-    const place = await page.evaluate(() => ['live-btn', 'try-ours'].map((i) => Math.round(document.getElementById(i).getBoundingClientRect().bottom)));
-    ok(`${width}px live: both buttons are in view at once, it says whose money it is, nothing starts by itself`, place.every((b) => b > 0 && b <= (width < 500 ? 690 : 720)) && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), place.join(' '));
+    const place = await page.evaluate(() => {
+      const shown = [...document.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().top < innerHeight);
+      return { shown: shown.map(b => b.id), demo: document.getElementById('live-btn').getBoundingClientRect().top };
+    });
+    ok(`${width}px live: one invoice action above the separate real demo, payer named, no automatic send`, place.shown.join() === 'once-sample' && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
     await page.screenshot({ path: `${shots}${width}-live-0.png` });
     let step = { ...base }; door.says = (q) => ({ open: false, why: 'busy', run: step, last: lastRun, ...(q.method() === 'POST' ? { code: 202, started: true } : {}) });
     await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
@@ -273,7 +276,7 @@ try {
     };
     await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn');
     await page.waitForFunction(() => document.getElementById('live-msg').textContent, null, { timeout: 8000 }).catch(() => {}); ok(`${width}px live: a payment that was put aside is not hidden`, /took too long, so we put it aside/.test(await text('#live-msg')) && /can start at/.test(await text('#live-shut')), await text('#live-msg'));
-    door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('#try-ours'));
+    door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('#try-ours') && await page.isVisible('#once-sample') && /unavailable/.test(await text('#live-shut')));
     await page.close();
   }
   if (part(2)) { // the visitor forwards our payment with their own wallet
@@ -407,7 +410,7 @@ try {
     const pg = await browser.newPage({ viewport: { width: 402, height: 687 }, deviceScaleFactor: 2, colorScheme: scheme });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     await pg.goto(address, { waitUntil: 'networkidle' });
-    const end = () => pg.$eval('#try-ours', (b) => Math.round(b.getBoundingClientRect().bottom));
+    const end = () => pg.$eval('#once-sample', (b) => Math.round(b.getBoundingClientRect().bottom));
     ok(`phone, ${where}, ${scheme}: the button is in view without scrolling`, (await end()) <= 687, `ends at ${await end()} of 687px`);
     await pg.screenshot({ path: `${shots}402-first-${where}-${scheme}.png` });
     await pg.locator('#clip').scrollIntoViewIfNeeded(); await pg.locator('#clip').screenshot({ path: `${shots}402-clip-${scheme}.png` });
@@ -417,17 +420,14 @@ try {
       const text = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
       ok('first page: what is public says backup address and forwarder too, and nothing "links to nothing else"', /So are the slot's backup address and whoever forwards it/.test(text) && /a fresh u1 address and a fresh backup for each slot/.test(text) && !/links to nothing else/.test(text));
       ok("first page: a cost line for 25 USDT, contracts' BNB, and one line to run it, without Bun or install", /25 USDT lost 0.24 to 0.47 USD/.test(await pg.textContent('#cost')) && /Solidity's transfer or send cannot pay it/.test(text) && (await pg.textContent('#one-line')) === RUN_IT && !/\bBun\b/.test(text) && !/npm run site/.test(text), await pg.textContent('#cost'));
-      // The way back: either not paid yet and said so, or paid, with its receipt as the fourth step. Never half of it.
-      const unpaid = /Not yet run with real money/.test(await pg.textContent('#pay')); const steps = (await pg.$$('.trail li')).length;
-      ok('first page: the way back is called unpaid as long as there is no fourth step', unpaid ? steps === 3 : steps === 4, `${steps} steps`);
-      if (steps === 3) { // with a fourth step as long as the others, the button must still be in view
-        const li = '<li><strong>Fourth step:</strong> a stand-in of this test, as long as a real one would be at most <a class="tx" href="#">0x00000000...0000</a></li>';
-        for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
-          await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
-          if (w === 402) await pg.evaluate((x) => document.querySelector('.trail').insertAdjacentHTML('beforeend', x), li);
-          ok(`first page, ${w}x${h}: with a fourth step put in, the button is still in view`, (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `ends at ${await end()}px`);
-          await pg.screenshot({ path: `${shots}${w}-first-four-steps.png` });
-        }
+      // Keep the separate outbound receipt out of the three inbound steps.
+      const steps = (await pg.$$('#paid-example .trail li')).length;
+      ok('three receipt steps for getting paid and a separate payout', steps === 3 && (await pg.$$('#pay .payout a.tx')).length === 1, `${steps} steps`);
+      for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
+        await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
+        const first = await pg.evaluate(() => [...document.querySelectorAll('button')].filter(el => el.checkVisibility() && el.getBoundingClientRect().top < innerHeight).map(el => el.id));
+        ok(`first page, ${w}x${h}: one free preview on screen`, first.join() === 'once-sample' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
+        await pg.screenshot({ path: `${shots}${w}-first-preview.png` });
       }
     }
     if (where === 'web' && scheme === 'dark') { // the page's own policy must let the clip through

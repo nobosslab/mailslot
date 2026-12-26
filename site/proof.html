@@ -61,7 +61,7 @@
   <h3 id="attempt-5">Attempt 5, Dec 24, 18:08 UTC: the same slot again, 8.09 USDT</h3>
   <div class="card">
     <ol class="steps">
-      <li>The payer was a swap we ordered. 1Click took 8.1 USDC from us on Solana and paid 8.0914 USDT into the slot of attempt 4, <a class="addr" href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672" rel="noopener noreferrer">0x228Ad8306884C4fE019DcAb68827F283B8909672</a>, at 18:08:57: <a href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer" class="tx">0x39a51f0f...030c</a>. We give no link for the Solana side: it would name our wallet there.</li>
+      <li>The payer was a swap we ordered. 1Click took 8.1 USDC from us on Solana and paid 8.091354 USDT into the slot of attempt 4, <a class="addr" href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672" rel="noopener noreferrer">0x228Ad8306884C4fE019DcAb68827F283B8909672</a>, at 18:08:57: <a href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer" class="tx">0x39a51f0f...030c</a>. We give no link for the Solana side: it would name our wallet there.</li>
       <li>Our keeper script forwarded the whole balance 14 seconds later, from another account of ours, 0xE60B...3347: <a href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer" class="tx">0x5985eb15...e134</a>. 478,465 gas, 0.000024 BNB.</li>
       <li>1Click deposit address <code class="addr">0xEFA90d20f95B607658f6890104e4f3F19CaeB537</code>. SUCCESS: 0.00999362 ZEC (7.77 USD) reported. Zcash transaction <a href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer" class="tx">c6abd2c0...58f9</a>, in a block at 18:10:34, 83 seconds after the forward.</li>
       <li>The wallet's viewing key, which is in our repository, opens the one shielded output: 0.01006362 ZEC to the wallet's address. A Zcash explorer shows the same amount entering the shielded pool.</li>
@@ -115,7 +115,7 @@
     </ol>
     <div class="status" data-deposit="0xE5B5055d4ac468EE67d79569ad24A606361E5812">Live status: loading...</div>
     <p><strong>What happened.</strong> The quote promised 0.00480132 ZEC. Then ZEC rose from about 683 to 723 USD within 20 minutes. The contract allows at most 1 percent slippage, so 1Click could not fill the swap. It held the money until the request's deadline, 2 hours later, and at 22:24 UTC sent 3.447 USDT back to the slot (a fee of about 0.01 USDT). Nothing was lost except that fee, and the refund came back by itself.</p>
-    <p><strong>What we changed.</strong> The request deadline is now 20 minutes instead of 2 hours, so a missed swap comes back soon and can be forwarded again. The v2 factory allows 0.3 to 3 percent slippage, since ZEC moves faster than 1 percent; our keeper asks for 2. A swap can fail; when it does, the money returns to the slot.</p>
+    <p><strong>What we changed.</strong> We now request 20 minutes instead of 2 hours. A refund may return to the slot less a fee. The deadline guarantees neither a refund nor its timing. Contact 1Click if a swap fails without a refund. The v2 factory allows 0.3 to 3 percent slippage. Our keeper asks for 2.</p>
   </div>
 
   <h3>Attempt 2, Dec 22, 22:39 UTC: v1, success</h3>
@@ -134,7 +134,7 @@
   <h2>What the contract refuses</h2>
   <ul class="list">
     <li>A quote for another Zcash address.</li>
-    <li>A quote with any field changed. The signature covers the whole text.</li>
+    <li>A quote with any signed field changed. See the partner fee exception below.</li>
     <li>A quote older than 15 minutes.</li>
     <li>Slippage under 0.3 or above 3 percent. Zero would make the swap fail and park the money.</li>
     <li>A deadline that would let 1Click hold a failed swap more than 3 hours past its usual 3 days.</li>

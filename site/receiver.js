@@ -31,15 +31,18 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
   }
   function show(b, identity, demo) {
     $('once-table').replaceChildren(
-      kv('Invoice', b.text + ' ' + b.coin + ' on BNB Chain'),
-      kv('For', demo ? 'Example only. Do not send money.' : el('span', { class: 'addr' }, identity.ua)),
-      ...(!demo ? [kv('Slot', el('span', { class: 'addr' }, identity.slot)), kv('Backup', el('span', { class: 'addr' }, identity.backup))] : []),
-      kv('Estimate', b.expected + ' ZEC'),
+      kv('Invoice', b.text + ' ' + b.coin + (demo ? ' · Preview only, nothing sent' : ' on BNB Chain')),
+      ...(!demo ? [
+        kv('For', el('span', { class: 'addr' }, identity.ua)),
+        kv('Slot', el('span', { class: 'addr' }, identity.slot)),
+        kv('Backup', el('span', { class: 'addr' }, identity.backup)),
+      ] : []),
+      kv('Estimate', el('span', { class: 'expected' }, b.expected + ' ZEC')),
       kv('Minimum', b.floor + ' ZEC in the new quote, after 2% slippage'),
       kv('Swap cost', 'About ' + b.cost + ' USD now, including a ' + b.payoutFee + ' ZEC payout fee. No service fee.'),
       kv('Gas cap', MAX_BNB + ' BNB from the gas wallet, even if the call reverts'),
-      kv('If refunded', 'Back to this slot. Fee now ' + b.refund + ' ' + b.coin + ', up to ' + b.maxRefund + ' ' + b.coin + ' instead of a payout.'),
-      kv('Window', 'Checks must finish and submission must start within an hour. Late payments can stay in the slot. The swap can finish later.'));
+      kv('If refunded', 'Back to this slot. ' + (demo ? '' : 'Fee now ' + b.refund + ' ' + b.coin + '. ') + 'Fee up to ' + b.maxRefund + ' ' + b.coin + ' instead of a payout.'),
+      kv('Window', 'Checks must finish and submission must start within one hour. The swap can finish later.'));
     $('once-terms').hidden = false;
   }
   function address(v) {
@@ -123,7 +126,7 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
     const run = revision;
     try {
       const spec = amount(), s = sample ? OURS : getSlot();
-      if (!s) throw Error('Compute your slot above first.');
+      if (!s) throw Error('Compute your slot first.');
       note('Checking the quote. Nothing has been sent.');
       if (local) {
         if (sample || linked(s.ua, OURS.ua) || s.backup === ZERO || s.backup === OURS.backup)
@@ -143,7 +146,9 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
         const b = terms(spec, a.quote);
         show(b, s, sample || s.ua === OURS.ua);
         $('once-rehearse').hidden = false;
-        note('Dry price only. Nothing reserved or sent. To opt in, use the local receiver.');
+        note('Preview only. Nothing reserved or sent.');
+        $('once-terms').focus({ preventScroll: true });
+        $('once-terms').scrollIntoView({ block: 'start' });
       }
     } catch (e) {
       if (run === revision) { note(''); error(e.message); }
@@ -174,9 +179,11 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
   $('once-coin').addEventListener('change', reset);
   $('once-preview').addEventListener('click', () => preview(false));
   $('once-sample').addEventListener('click', () => preview(true));
-  $('once-rehearse').addEventListener('click', () => { $('once-play').hidden = false; });
+  $('once-rehearse').addEventListener('click', () => { $('once-play').hidden = false; $('once-play').scrollIntoView({ block: 'nearest' }); });
   if (local) {
     history.replaceState(null, '', '#receive');
+    $('once-amount').value = '10';
+    $('compare').hidden = true;
     $('once-setup').hidden = $('once-sample').hidden = true;
     $('once-live').hidden = false;
     $('once-agree').addEventListener('change', () => { $('once-arm').disabled = !$('once-agree').checked; });
