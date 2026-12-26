@@ -55,7 +55,7 @@
     <div id="once-terms" class="card" tabindex="-1" hidden>
       <table class="kv"><tbody id="once-table"></tbody></table>
       <p class="small">Someone else can forward first at a lower rate under the contract’s rules. Funding your gas wallet costs extra.</p>
-      <p class="small" id="compare"><a href="#paid-example">See what our 8.091354 USDT bought on Dec 24</a>.</p>
+      <p class="small" id="compare"><a href="#paid-example">Compare with our Dec 24 receipt</a>. We rounded that payment to six decimal places for the example. For a real invoice, request the exact amount shown above.</p>
       <button type="button" class="ghost" id="once-rehearse" hidden>What do I send my client?</button>
       <div id="once-play" class="status" hidden>
         <strong>Example only. No funds moved.</strong>
@@ -102,15 +102,15 @@ node site/serve.mjs --receive</code></pre>
 </section>
 
 <section id="paid-example">
-  <h2>Our 8.091354 USDT payment</h2>
+  <h2>Our December 24 payment</h2>
   <p class="label" id="trail-label">Dec 24 · Our funds · 97 seconds to the wallet</p>
   <ol class="trail three">
-    <li><strong>Paid in</strong> 8.091354 USDT <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
+    <li><strong>Paid in</strong> 8.091354190617729032 USDT <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
     <li><strong>Forwarded</strong> by our keeper script after 14 s <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
     <li><strong>Arrived</strong> 0.01006362 ZEC 83 s after forwarding <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
   </ol>
   <p>1Click reported 0.00999362 ZEC. Our wallet shows 0.00007 ZEC more. We don’t know why. At 1Click’s prices the wallet received $7.82, so the swap cost about $0.27 plus 0.000024 BNB gas, excluding slot funding. <a href="proof.html#attempt-5">Check the receipt</a>.</p>
-  <p class="small">This used our earlier keeper. The one-invoice receiver has run on a chain copy with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
+  <p class="small">The preview rounds this to 8.091354 USDT. The full payment would exceed that invoice and stop it. We used our earlier keeper. The one-invoice receiver has run on a chain copy with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
   <h3>Check the contract with our address</h3>
   <p class="small">Same slot, simulated 0.01 BNB. See a signed quote and what happens if its payment address changes. No wallet, no transfer.</p>
   <div class="row wraps">

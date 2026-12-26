@@ -86,12 +86,12 @@ const tests = {
       await w.done(n); same(await usdt(w.P), U(10 - 2 * n), `after kill ${kills} the payer has`); same(await usdt(SLOT), 0n, 'the slot has'); same(w.state().runs.at(-1).forwards.length, 1, 'forwards');
     }
   },
-  'a refund is forwarded again, until the time is up, and the next payment takes the rest along': async (w) => {
+  'a refund is forwarded again once, and the next payment takes the rest along': async (w) => {
     click.says = (order, n) => (order === 0 && n > 1 ? ['REFUNDED'] : order === 0 ? ['PROCESSING'] : ['SUCCESS']);
     same((await w.press()).code, 202, 'pressed'); const v = await w.done(); same(v.last.forwards.length, 2, 'forwards'); yes(v.last.forwards[0].back && !v.last.forwards[1].back, 'the first came back'); same(await usdt(w.P), U(8), 'the payer has');
     await w.kill(); w.slow = '7000'; await w.up(); click.seen.clear(); click.says = (_, n) => (n > 1 ? ['REFUNDED'] : ['PROCESSING']); await w.press({ for: 'JUDGE' }); await w.until((s) => s.run?.forwards.length > 1, 'the second try'); click.deadQuotes = true; const x = await w.until((s) => !s.run && s.why, 'the end');
     same(x.why, 'trouble', 'then it rests'); yes(x.next > Date.now() + 500e3 && x.next < Date.now() + 700e3, 'ten minutes'); same((await w.press({ for: 'JUDGE' })).code, 409, 'pressed again'); const rest = await usdt(SLOT); yes(rest > U(1.8) && rest < U(2), `in the slot: ${rest}`);
-    await w.kill(); const st = w.state(); same(st.runs[1].end.status, 'STOPPED', 'it ended'); st.runs[1].end.at -= 601e3; w.put('state.json', JSON.stringify(st)); w.slow = '1200000'; await w.up(); click.deadQuotes = false; click.says = () => ['SUCCESS']; same((await w.press({ for: 'JUDGE' })).code, 202, 'ten minutes later'); const y = await w.done(2); same(await usdt(SLOT), 0n, 'the slot has'); same(await usdt(y.last.forwards[0].deposit), rest + U(2), '1Click has');
+    await w.kill(); const st = w.state(); same(st.runs[1].end.status, 'STOPPED', 'it ended'); same(st.runs[1].refunds, 2, 'two refunds'); yes(st.runs[1].lost >= 2.28 && st.runs[1].lost <= 2.60, 'refund costs reserved'); st.runs[1].end.at -= 601e3; w.put('state.json', JSON.stringify(st)); w.slow = '1200000'; await w.up(); click.deadQuotes = false; click.says = () => ['SUCCESS']; same((await w.press({ for: 'JUDGE' })).code, 202, 'ten minutes later'); const y = await w.done(2); same(await usdt(SLOT), 0n, 'the slot has'); same(await usdt(y.last.forwards[0].deposit), rest + U(2), '1Click has');
   },
   '1Click dead before, or in the middle': async (w) => {
     click.dead = true; same((await w.press()).why, '1click', 'before'); click.dead = false; click.deadQuotes = true; same((await w.press()).why, '1click', 'no quotes'); same(await usdt(w.P), U(10), 'the payer has');
@@ -106,11 +106,41 @@ const tests = {
   'every cost counts, and money that comes late opens the door again': async (w) => {
     const now = Date.now(), H = 3600e3; const lost = async () => (await (await fetch(`${w.url}/health`)).json()).lostUsd; const again = async (runs, other) => { await w.kill(); w.put('state.json', JSON.stringify({ runs })); if (other !== undefined) w.put('other.json', other); await w.up(); };
     click.says = (order, n) => (order === 0 && n > 1 ? ['REFUNDED'] : order === 0 ? ['PROCESSING'] : ['SUCCESS']); same((await w.press()).code, 202, 'pressed'); await w.done(); const r = w.state().runs[0];
-    const paid = await pub.getTransactionReceipt({ hash: r.pay.hash }); const gasUsd = Number(paid.gasUsed * paid.effectiveGasPrice) / 1e15; yes(gasUsd > 0 && Math.abs(r.extra - gasUsd - 0.05) < 1e-9, `the payment's gas and one refund: ${r.extra}`); yes(Math.abs(r.lost - r.gas - r.extra - 0.27) < 1e-9, `all of it: ${r.lost}`);
+    const paid = await pub.getTransactionReceipt({ hash: r.pay.hash }); const gasUsd = Number(paid.gasUsed * paid.effectiveGasPrice) / 1e15; yes(gasUsd > 0 && Math.abs(r.extra - gasUsd - 0.14) < 1e-9, `the payment's gas and one refund: ${r.extra}`); yes(Math.abs(r.lost - r.gas - r.extra - 0.27) < 1e-9, `all of it: ${r.lost}`);
     const old = Array.from({ length: 32 }, (_, i) => SUCCESS(now - 20 * 24 * H + i * H, { judge: true, lost: 0.25 })); const late = { ...SUCCESS(now - 48 * H, { judge: true }), forwards: [{ hash: '0x' + '22'.repeat(32), deposit: '0x' + '33'.repeat(20), at: now, sent: true, own: true }], gas: 0.02, extra: 0.01, lost: 2.03, end: { status: 'SLOW', at: now - 47 * H } };
     click.says = () => ['PROCESSING']; click.seen.clear(); await again([...old, late]); same((await w.see('?for=JUDGE')).why, 'total', 'with 2 USD on their way it is closed'); yes(click.seen.size === 1, 'and it asked all the same');
     click.says = () => ['SUCCESS']; await again([...old, late]); const v = await w.see('?for=JUDGE'); yes(v.open, `open again: ${v.why}`); same(w.state().runs.at(-1).end.status, 'SUCCESS', 'the late one'); yes(Math.abs((await lost()) - (32 * 0.256 + 0.3)) < 0.002, `lost ${await lost()}`);
-    await again([], JSON.stringify([{ at: 'x', usd: 0.15, why: 'refill' }, { usd: 0.1 }])); same(await lost(), 0.25, 'other costs'); await again([], JSON.stringify([{ usd: 9.95 }])); same((await w.press({ for: 'JUDGE' })).why, 'total', 'other costs close it'); for (const bad of ['', '{}', '[{}]', '[{"usd":-5}]']) { await again([], bad); same((await w.press({ for: 'JUDGE' })).why, 'total', `other.json ${bad}`); }
+    await again([], JSON.stringify([{ at: 'x', usd: 0.15, why: 'refill' }, { usd: 0.1 }])); same(await lost(), 0.25, 'other costs'); await again([], JSON.stringify([{ usd: 9.95 }])); same((await w.press({ for: 'JUDGE' })).why, 'total', 'other costs close it'); for (const bad of ['', '{}', '[{}]', '[{"usd":-5}]', '[{"usd":"0"}]', '[{"usd":null}]']) { await again([], bad); same((await w.press({ for: 'JUDGE' })).why, 'total', `other.json ${bad}`); }
+  },
+  'reserve covers a refund, retry, restart and timeout': async (w) => {
+    const lost = async () => (await (await fetch(`${w.url}/health`)).json()).lostUsd;
+    const reserve = (usd) => w.put('other.json', JSON.stringify([{ usd }]));
+    reserve(9.90); same((await w.press()).why, 'total', 'old guard admitted 9.90'); same(click.quotes, 0, 'quotes before refusal');
+    reserve(9.400001); same((await w.press()).why, 'total', 'one microdollar over');
+    reserve(9.4); await setUsdt(SLOT, 1n); same((await w.press()).why, 'total', 'one unit already in the slot');
+    await setUsdt(SLOT, 0n); click.says = (order, n) => order === 0 && n > 1 ? ['REFUNDED'] : ['PROCESSING'];
+    same((await w.press()).code, 202, 'boundary admitted'); same(await lost(), 12, 'active reserve');
+    await w.until((v) => v.run?.forwards[1]?.sent, 'second forward'); await w.kill(); w.slow = '1'; await w.up();
+    await w.until((v) => !v.run && v.why === 'trouble', 'timeout');
+    const r = w.state().runs[0]; same(r.end.status, 'SLOW', 'held until settlement'); same(r.refunds, 1, 'one refund');
+    yes(r.lost > 2.14 && r.lost + 9.4 <= 12, `all costs covered: ${r.lost}`); same(await usdt(w.P), U(8), 'one payment');
+    await w.kill(); click.says = () => ['SUCCESS']; await w.up(); await w.done();
+    yes(await lost() < 10, 'late receipt releases unused principal');
+  },
+  'gas budget keeps a dropped attempt after restart and refuses an expensive retry': async (w) => {
+    await w.kill(); w.slow = '18000'; await w.up(); const withheld = new Set();
+    lie.rule = (m, p) => {
+      if (m === 'eth_estimateGas') return '0x271000'; // 2,560,000 plus margin costs 0.176
+      if (m === 'eth_sendRawTransaction' && p[0].length > 1800) { const h = keccak256(p[0]); withheld.add(h); return h; }
+    };
+    same((await w.press()).code, 202, 'started');
+    await w.until((v) => v.run?.forwards.length && withheld.size, 'broadcast without a receipt'); await w.kill();
+    const saved = w.state().runs[0]; same(saved.gasWei, '176000000000000', 'held before send');
+    await w.up(); await w.until((v) => !v.run && v.why === 'trouble', 'over budget');
+    const r = w.state().runs[0]; same(r.end.status, 'STOPPED', 'stopped'); same(withheld.size, 1, 'one distinct forward');
+    same(r.gas, 0.176, 'dropped gas counted once'); same(r.dropped.length, 1, 'one drop');
+    yes(r.lost > 2.176 && r.lost < 2.186, `includes principal and payment gas: ${r.lost}`);
+    same(await usdt(w.P), U(8), 'one payment');
   },
   'somebody else forwards first': async (w) => {
     const p = await w.press({ hand: true }); same(p.code, 202, 'pressed'); await w.until((v) => v.run?.wait === 'hand', 'it waits for the visitor'); yes(!w.state().runs[0].forwards.length, 'it did not forward');
