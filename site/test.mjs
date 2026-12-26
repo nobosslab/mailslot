@@ -234,6 +234,7 @@ try {
   await page.close();
   }
 
+  const fwdAbi = parseAbi(['function openAndForward(string zcashAddress, address backup, address token, (uint256 amount, uint256 amountOut, uint256 minAmountOut, uint256 refundFee, uint256 withdrawFee, uint256 slippageBps, uint256 timeEstimate, address depositAddress, string amountInFormatted, string amountInUsd, string amountOutFormatted, string amountOutUsd, string deadline, string timeWhenInactive, string timestamp, bytes32 r, bytes32 s) q) returns (address)']);
   // ---------- a real payment, started by the visitor ----------
   if (part(2)) for (const width of [390, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 }); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
@@ -264,7 +265,13 @@ try {
     door.says = () => ({ open: false, why: 'x', last: { n: '<b>9</b>', at, pay: { hash: 'javascript:alert(1)', at }, forwards: [{ hash: '" onclick="x', deposit: 'x', at, own: true }], end: { status: 'SUCCESS', at, zcash: '../../evil', zec: '<img src=x>', usd: 'x' } } });
     await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
     ok(`${width}px live: a lying server gets no link and no tag into the page`, !(await page.$('#live-list a')) && !(await page.$('#live-out b, #live-out img')) && await page.isHidden('#live-status') && !errs.length, `${await text('#live-list')} ${errs.join(' | ')}`);
-    let slow = false; door.says = (q) => ((q = q.method() === 'POST') || !slow ? { open: !q, run: q ? { ...base, n: 9 } : null, last: done, started: q } : { open: false, why: 'trouble', next: at + 600e3, last: done }); await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn'); slow = true;
+    // Transition on the server's receipt of POST, before the page can issue its first status poll.
+    let slow = false;
+    door.says = (q) => {
+      if (q.method() === 'POST') { slow = true; return { open: false, run: { ...base, n: 9 }, last: done, started: true }; }
+      return slow ? { open: false, why: 'trouble', next: at + 600e3, last: done } : { open: true, last: done };
+    };
+    await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn');
     await page.waitForFunction(() => document.getElementById('live-msg').textContent, null, { timeout: 8000 }).catch(() => {}); ok(`${width}px live: a payment that was put aside is not hidden`, /took too long, so we put it aside/.test(await text('#live-msg')) && /can start at/.test(await text('#live-shut')), await text('#live-msg'));
     door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('#try-ours'));
     await page.close();
@@ -281,14 +288,13 @@ try {
     await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.check('#live-hand'); await page.click('#live-btn'); await page.waitForSelector('#live-forward:not([hidden])', { timeout: 8000 });
     ok('live, own wallet: the box is asked for, then it is the visitor\'s turn', door.posts[0]?.hand === true && /Your turn/.test(await page.textContent('#live-now')) && !(await page.evaluate(() => window.__eth.length)));
     await page.click('#live-forward'); await page.waitForFunction(() => window.__eth.some((x) => x.method === 'eth_sendTransaction') || document.getElementById('live-msg').textContent, null, { timeout: 60000 });
-    const sent = (await page.evaluate(() => window.__eth)).filter((x) => x.method === 'eth_sendTransaction'); const t = sent[0]?.params[0]; const c = t && decodeFunctionData({ abi: JSON.parse(await readFile(new URL('../out/Mailslot.sol/MailslotFactory.json', import.meta.url), 'utf8')).abi, data: t.data });
+    const sent = (await page.evaluate(() => window.__eth)).filter((x) => x.method === 'eth_sendTransaction'); const t = sent[0]?.params[0]; const c = t && decodeFunctionData({ abi: fwdAbi, data: t.data });
     ok('live, own wallet: one transaction, no money of the visitor, only our slot, our payer named to 1Click', sent.length === 1 && t.value === '0x0' && t.to.toLowerCase() === FACTORY && c.functionName === 'openAndForward' && c.args[0] === OURS.ua && c.args[1] === OURS.backup && c.args[3].amount === 2n * 10n ** 18n && named?.join() === '0xf7154ad25bb47b2140c7d0d28ab9a62599a60335', `${await page.textContent('#live-msg')} ${named}`);
     step = { ...step, wait: undefined, forwards: [{ hash: `0x${'9'.repeat(64)}`, deposit: '0x2222222222222222222222222222222222222222', at: at + 20e3, own: false, sent: true }] }; await page.waitForFunction(() => /by your wallet, 20 s later/.test(document.getElementById('live-list').textContent), null, { timeout: 8000 }).catch(() => {});
     ok('live, own wallet: it says who forwarded', /by your wallet, 20 s later/.test(await page.textContent('#live-list')), await page.textContent('#live-list')); await page.close(); door.says = () => ({ open: true, last: lastRun });
   }
 
   // ---------- Forward now ----------
-  const fwdAbi = parseAbi(['function openAndForward(string zcashAddress, address backup, address token, (uint256 amount, uint256 amountOut, uint256 minAmountOut, uint256 refundFee, uint256 withdrawFee, uint256 slippageBps, uint256 timeEstimate, address depositAddress, string amountInFormatted, string amountInUsd, string amountOutFormatted, string amountOutUsd, string deadline, string timeWhenInactive, string timestamp, bytes32 r, bytes32 s) q) returns (address)']);
   const SEL = toFunctionSelector(fwdAbi[0]);
   const ACCOUNT = '0x1111111111111111111111111111111111111111';
   const FAKE_HASH = keccak256(toHex('mailslot test, never sent'));

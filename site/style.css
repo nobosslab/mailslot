@@ -82,7 +82,10 @@ footer.wrap { border-top: 1px solid var(--line); padding-top: 22px; padding-bott
 footer p { margin: 4px 0; }
 .sign { margin-top: 14px !important; font-weight: 700; color: var(--fg); }
 @media (max-width: 520px) {
-  header.wrap { padding-top: 20px; }
+  header.wrap { padding-top: 16px; }
+  header .row.wraps button { width: 100%; padding-inline: 8px; min-height: 44px; }
+  header .row.wraps { gap: 7px; }
+  .trail:not(.three) li { font-size: 14px; }
   h1 { font-size: 30px; }
   .lead { font-size: 17px; margin-bottom: 12px; }
   .trail, .trail.three { grid-template-columns: 1fr; gap: 6px; }
