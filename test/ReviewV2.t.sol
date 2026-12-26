@@ -2,6 +2,7 @@
 pragma solidity 0.8.26;
 
 import {Test, console} from "forge-std/Test.sol";
+import {Quotes} from "./Quotes.sol";
 import {LibString} from "solady/utils/LibString.sol";
 import {MockERC20, Lib} from "./Mailslot.t.sol";
 import {Mailslot, MailslotFactory} from "../src/Mailslot.sol";
@@ -28,8 +29,9 @@ contract Reenter {
     }
 }
 
-/// Second review of v2, Dec 24. Offline tests use the real signed quotes in test/quotes.json.
-abstract contract ReviewV2Base is Test {
+/// Second review of v2, Dec 24. The offline tests ran on real quotes of 1Click then. Since Dec 26 they run on made-up
+/// ones signed with a test key (test/Quotes.sol), and Chain.t.sol holds the real ones.
+abstract contract ReviewV2Base is Quotes {
     address constant USDT = 0x55d398326f99059fF775485246999027B3197955;
     address constant USDC = 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d;
     address constant BACKUP = address(0xBAC0);
@@ -41,30 +43,9 @@ abstract contract ReviewV2Base is Test {
     function start() internal {
         lib = new Lib();
         deployCodeTo("Mailslot.sol:MailslotFactory", address(f));
+        trustTestKey(f);
         ua = vm.readLine("test/ua.txt");
         slot = f.slotOf(ua, BACKUP);
-    }
-
-    function load(string memory k) internal view returns (Quote memory q) {
-        string memory j = vm.readFile("test/quotes.json");
-        string memory p = string.concat(".", k, ".");
-        q.amount = vm.parseJsonUint(j, string.concat(p, "amount"));
-        q.amountOut = vm.parseJsonUint(j, string.concat(p, "amountOut"));
-        q.minAmountOut = vm.parseJsonUint(j, string.concat(p, "minAmountOut"));
-        q.refundFee = vm.parseJsonUint(j, string.concat(p, "refundFee"));
-        q.withdrawFee = vm.parseJsonUint(j, string.concat(p, "withdrawFee"));
-        q.slippageBps = vm.parseJsonUint(j, string.concat(p, "slippageBps"));
-        q.timeEstimate = vm.parseJsonUint(j, string.concat(p, "timeEstimate"));
-        q.depositAddress = vm.parseJsonAddress(j, string.concat(p, "depositAddress"));
-        q.amountInFormatted = vm.parseJsonString(j, string.concat(p, "amountInFormatted"));
-        q.amountInUsd = vm.parseJsonString(j, string.concat(p, "amountInUsd"));
-        q.amountOutFormatted = vm.parseJsonString(j, string.concat(p, "amountOutFormatted"));
-        q.amountOutUsd = vm.parseJsonString(j, string.concat(p, "amountOutUsd"));
-        q.deadline = vm.parseJsonString(j, string.concat(p, "deadline"));
-        q.timeWhenInactive = vm.parseJsonString(j, string.concat(p, "timeWhenInactive"));
-        q.timestamp = vm.parseJsonString(j, string.concat(p, "timestamp"));
-        q.r = vm.parseJsonBytes32(j, string.concat(p, "r"));
-        q.s = vm.parseJsonBytes32(j, string.concat(p, "s"));
     }
 
     function fund(address s, address token, uint256 amount) internal {
@@ -108,7 +89,7 @@ contract ReviewV2Test is ReviewV2Base {
 
     // ---------------------------------------------------------------- where the money can go
 
-    /// A real quote made for this u1 cannot be spent by a slot with the same u1 and another backup (an attacker's slot, whose
+    /// A signed quote made for this u1 cannot be spent by a slot with the same u1 and another backup (an attacker's slot, whose
     /// refunds would go to the attacker), and the other way round: refundTo is the slot itself and is in the signed text.
     function test_quote_for_same_u1_other_backup_refused() public {
         Quote memory q = ready("usdt", USDT);
@@ -145,10 +126,10 @@ contract ReviewV2Test is ReviewV2Base {
 
     // ---------------------------------------------------------------- the price rule
 
-    /// The rule compares 1Click's own two dollar figures. For each real quote: the lowest amountOutUsd the rule still lets
+    /// The rule compares 1Click's own two dollar figures. For each quote: the lowest amountOutUsd the rule still lets
     /// through (it then fails only on the signature), and one millionth less is BadPrice. The gap is what an unsigned partner
     /// fee (appFees) chosen by whoever asks for the quote can take, once per balance.
-    function test_price_rule_headroom_on_real_quotes() public {
+    function test_price_rule_headroom() public {
         string[4] memory ks = ["usdt", "usdt3", "usdc", "bnb"];
         address[4] memory ts = [USDT, USDT, USDC, address(0)];
         for (uint256 i; i < 4; ++i) {
@@ -268,12 +249,13 @@ contract ReviewV2ForkTest is ReviewV2Base {
         LIVE.slotOf(LibString.upper(u2), DEPLOYER);
     }
 
-    /// The implementation bytecode on BNB Chain, put behind a local factory so the real quotes verify, with the real USDT and
+    /// The implementation bytecode on BNB Chain, put behind a local factory with the test key, with the real USDT and
     /// USDC contracts of BNB Chain (not mocks): 18 decimals, and the deposit address receives exactly the signed amount.
     function test_fork_chain_bytecode_real_tokens() public {
         skipWithoutFork();
-        assertEq(keccak256(LIVE_IMPL.code), keccak256(f.implementation().code), "local build = chain");
+        assertEq(keccak256(LIVE_IMPL.code), keccak256(new MailslotFactory().implementation().code), "local build = chain");
         vm.etch(f.implementation(), LIVE_IMPL.code);
+        trustTestKey(f);
         (bool ok, bytes memory d) = USDT.staticcall(abi.encodeWithSignature("decimals()"));
         assertTrue(ok);
         assertEq(abi.decode(d, (uint8)), 18);

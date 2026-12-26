@@ -2,6 +2,7 @@
 pragma solidity 0.8.26;
 
 import {Test, console} from "forge-std/Test.sol";
+import {Quotes} from "./Quotes.sol";
 import {Mailslot, MailslotFactory} from "../src/Mailslot.sol";
 import {OneClickQuote, Quote} from "../src/OneClickQuote.sol";
 
@@ -16,8 +17,9 @@ contract Lib {
     function base58(bytes32 h) external pure returns (string memory) { return string(OneClickQuote.base58(h)); }
 }
 
-/// The quotes in test/quotes.json are real answers of NEAR Intents' 1Click, signed for this very slot. No network needed.
-contract MailslotTest is Test {
+/// The quotes in test/quotes.json have made-up numbers and are signed for this very slot with a test key, which the contract
+/// under test trusts in the place of 1Click's. Chain.t.sol checks real ones with the real key. No network needed.
+contract MailslotTest is Quotes {
     address constant USDT = 0x55d398326f99059fF775485246999027B3197955;
     address constant USDC = 0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d;
     address constant BACKUP = address(0xBAC0);
@@ -28,32 +30,11 @@ contract MailslotTest is Test {
 
     function setUp() public {
         deployCodeTo("Mailslot.sol:MailslotFactory", address(f));
+        trustTestKey(f);
         vm.etch(USDT, address(new MockERC20()).code);
         vm.etch(USDC, address(new MockERC20()).code);
         ua = vm.readLine("test/ua.txt");
         slot = f.slotOf(ua, BACKUP);
-    }
-
-    function load(string memory k) internal view returns (Quote memory q) {
-        string memory j = vm.readFile("test/quotes.json");
-        string memory p = string.concat(".", k, ".");
-        q.amount = vm.parseJsonUint(j, string.concat(p, "amount"));
-        q.amountOut = vm.parseJsonUint(j, string.concat(p, "amountOut"));
-        q.minAmountOut = vm.parseJsonUint(j, string.concat(p, "minAmountOut"));
-        q.refundFee = vm.parseJsonUint(j, string.concat(p, "refundFee"));
-        q.withdrawFee = vm.parseJsonUint(j, string.concat(p, "withdrawFee"));
-        q.slippageBps = vm.parseJsonUint(j, string.concat(p, "slippageBps"));
-        q.timeEstimate = vm.parseJsonUint(j, string.concat(p, "timeEstimate"));
-        q.depositAddress = vm.parseJsonAddress(j, string.concat(p, "depositAddress"));
-        q.amountInFormatted = vm.parseJsonString(j, string.concat(p, "amountInFormatted"));
-        q.amountInUsd = vm.parseJsonString(j, string.concat(p, "amountInUsd"));
-        q.amountOutFormatted = vm.parseJsonString(j, string.concat(p, "amountOutFormatted"));
-        q.amountOutUsd = vm.parseJsonString(j, string.concat(p, "amountOutUsd"));
-        q.deadline = vm.parseJsonString(j, string.concat(p, "deadline"));
-        q.timeWhenInactive = vm.parseJsonString(j, string.concat(p, "timeWhenInactive"));
-        q.timestamp = vm.parseJsonString(j, string.concat(p, "timestamp"));
-        q.r = vm.parseJsonBytes32(j, string.concat(p, "r"));
-        q.s = vm.parseJsonBytes32(j, string.concat(p, "s"));
     }
 
     function ready(string memory k, address token) internal returns (Quote memory q) {
@@ -90,7 +71,7 @@ contract MailslotTest is Test {
         assertEq(MockERC20(USDT).balanceOf(slot), 10e18, "money stays");
     }
 
-    function test_thief_with_a_real_quote_for_his_own_address() public {
+    function test_thief_with_a_signed_quote_for_his_own_address() public {
         ready("usdt", USDT);
         rejects(load("thief"), Mailslot.NotSigned.selector);
     }
@@ -124,7 +105,7 @@ contract MailslotTest is Test {
 
     function test_bad_price() public {
         Quote memory q = ready("usdt", USDT);
-        // Out 9.62 plus the signed payout fee (32000 of 1404362 zatoshi, 0.219) is 9.839, below 98.5 percent of 9.992 = 9.842
+        // Out 9.62 plus the signed payout fee (32000 of 1400000 zatoshi, 0.2199) is 9.8399, below 98.5 percent of 9.99 = 9.8402
         q.amountOutUsd = "9.62";
         rejects(q, Mailslot.BadPrice.selector);
         q = load("usdt");

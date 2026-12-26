@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-import {Test} from "forge-std/Test.sol";
+import {Quotes} from "../Quotes.sol";
 import {Mailslot, MailslotFactory} from "../../src/Mailslot.sol";
 import {OneClickQuote, Quote} from "../../src/OneClickQuote.sol";
 import {SCL_sha512} from "scl/hash/SCL_sha512.sol";
@@ -12,8 +12,8 @@ contract MockERC20R {
     function transfer(address to, uint256 v) external returns (bool) { balanceOf[msg.sender] -= v; balanceOf[to] += v; return true; }
 }
 
-/// Review checks. Uses the real signed quotes in test/quotes.json.
-contract ReviewTest is Test {
+/// Review checks. Quotes with made-up numbers, signed with a test key (test/Quotes.sol).
+contract ReviewTest is Quotes {
     address constant USDT = 0x55d398326f99059fF775485246999027B3197955;
     address constant BACKUP = address(0xBAC0);
     MailslotFactory f = MailslotFactory(0xFaCade0000000000000000000000000000000001);
@@ -22,31 +22,10 @@ contract ReviewTest is Test {
 
     function setUp() public {
         deployCodeTo("Mailslot.sol:MailslotFactory", address(f));
+        trustTestKey(f);
         vm.etch(USDT, address(new MockERC20R()).code);
         ua = vm.readLine("test/ua.txt");
         slot = f.slotOf(ua, BACKUP);
-    }
-
-    function load(string memory k) internal view returns (Quote memory q) {
-        string memory j = vm.readFile("test/quotes.json");
-        string memory p = string.concat(".", k, ".");
-        q.amount = vm.parseJsonUint(j, string.concat(p, "amount"));
-        q.amountOut = vm.parseJsonUint(j, string.concat(p, "amountOut"));
-        q.minAmountOut = vm.parseJsonUint(j, string.concat(p, "minAmountOut"));
-        q.refundFee = vm.parseJsonUint(j, string.concat(p, "refundFee"));
-        q.withdrawFee = vm.parseJsonUint(j, string.concat(p, "withdrawFee"));
-        q.slippageBps = vm.parseJsonUint(j, string.concat(p, "slippageBps"));
-        q.timeEstimate = vm.parseJsonUint(j, string.concat(p, "timeEstimate"));
-        q.depositAddress = vm.parseJsonAddress(j, string.concat(p, "depositAddress"));
-        q.amountInFormatted = vm.parseJsonString(j, string.concat(p, "amountInFormatted"));
-        q.amountInUsd = vm.parseJsonString(j, string.concat(p, "amountInUsd"));
-        q.amountOutFormatted = vm.parseJsonString(j, string.concat(p, "amountOutFormatted"));
-        q.amountOutUsd = vm.parseJsonString(j, string.concat(p, "amountOutUsd"));
-        q.deadline = vm.parseJsonString(j, string.concat(p, "deadline"));
-        q.timeWhenInactive = vm.parseJsonString(j, string.concat(p, "timeWhenInactive"));
-        q.timestamp = vm.parseJsonString(j, string.concat(p, "timestamp"));
-        q.r = vm.parseJsonBytes32(j, string.concat(p, "r"));
-        q.s = vm.parseJsonBytes32(j, string.concat(p, "s"));
     }
 
     function warpTo(Quote memory q) internal {
@@ -77,11 +56,11 @@ contract ReviewTest is Test {
         Mailslot(payable(slot)).forward(USDT, q);
     }
 
-    /// v2 value rule on the same real quote: out plus the signed payout fee must reach 98.5 percent of in.
+    /// v2 value rule on the forward of Dec 24 (test/forwards.json): out plus the signed payout fee must reach 98.5 percent of in.
     function test_value_rule_headroom() public pure {
-        uint256 inUsd = 9_992_000; // usdt quote, millionths
-        uint256 outUsd = 9_840_645;
-        uint256 feeUsd = 32_000 * outUsd / 1_404_362;
+        uint256 inUsd = 8_087_203; // millionths of a dollar
+        uint256 outUsd = 7_774_263;
+        uint256 feeUsd = 32_000 * outUsd / 1_000_523;
         uint256 minOut = inUsd * 9850 / 10_000;
         uint256 headroom = outUsd + feeUsd - minOut;
         assertLt(headroom * 10_000 / inUsd, 230); // under 2.3 percent of the input, once per balance (was 4.5 plus 35 cents a portion)

@@ -63,7 +63,7 @@ Needs Node 20+.
 ```sh
 npm install           # Foundry and three libraries, about 185 MB on disk
 npx forge build
-npx forge test        # 36 tests with real signed quotes in test/; 2 read BNB Chain and run only with BSC_RPC_URL set
+npx forge test        # 35 tests offline; 2 more read BNB Chain, skipped unless BSC_RPC_URL is set
 ```
 
 Does this source match the contracts on BNB Chain? Compares your build with the chain, sends nothing:
@@ -109,7 +109,7 @@ Use a refund address that is not a slot's: refund addresses are recorded publicl
 
 ## Test the site
 
-Run `node --test site/offline.test.mjs` with no installation or network. The seven tests load the shipped page with sample replies. They check that the examples leave your addresses, amount and backup alone, even after an error or wallet connection. With Playwright and Chromium installed, `node site/examples.test.mjs` checks the same separation in the browser.
+Run `node --test site/offline.test.mjs` with no installation or network. The tests load the shipped page with sample replies. They check that the examples leave your addresses, amount and backup alone, even after an error or wallet connection. With Playwright and Chromium installed, `node site/examples.test.mjs` checks the same in a real browser.
 
 **If you used an older demo**, check which backup and recipient you chose before using an address. Until December 26 the examples filled the working forms. A new recipient could keep the example backup. Do not send funds to that slot. Generate a new slot with your own backup and verify that the address changed.
 
@@ -132,7 +132,7 @@ An AI agent of our lab that had not written it attacked it on such a copy: many 
 
 ## Check that the ZEC arrived
 
-A Zcash explorer shows the amount entering the shielded pool, not who receives it. `zcash/uivk.txt` is the incoming viewing key of our demo wallet: it cannot spend, it only opens what the wallet received. With it, `zcash/received.py` decrypts the shielded outputs of a raw transaction on Zcash's reference code:
+A Zcash explorer shows the amount entering the shielded pool, not who receives it. `zcash/uivk.txt` is the incoming viewing key of our demo wallet: it cannot spend, it only opens what the wallet received. With it, `zcash/received.py` opens the shielded outputs of a raw transaction, on Zcash's reference code. Run this inside the cloned `mailslot` folder. It needs git, curl, python3 and [uv](https://docs.astral.sh/uv/):
 
 ```sh
 git clone --depth 1 https://github.com/zcash/zcash-test-vectors ztv
@@ -142,7 +142,9 @@ done
 UIVK=$(cat zcash/uivk.txt) uv run --no-project --python 3.11 --with-requirements zcash/requirements.txt python zcash/received.py ztv *.hex
 ```
 
-It prints 0.00432813 ZEC to address index 2 (the v2 slot) and 0.00403524 ZEC to index 1 (a v1 slot). For the runs into NoirWallet use `UIVK=$(cat zcash/uivk-noirwallet.txt)` and transactions 8b7dfe637d0b4ffc2f2a75d234b90de98c8942d68a64eb2f68d699e7c3be6bcf (Dec 25, 0.00222493 ZEC), c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9 (Dec 24, 0.01006362 ZEC) and 83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24 (Dec 23, 0.00216628 ZEC). The decryption is authenticated, so only the owner's key opens a note. These notes use a newer note format (lead byte 3) than the reference code knows, so its commitment re-check is skipped.
+It prints 0.00432813 ZEC to address index 2 (the v2 slot) and 0.00403524 ZEC to index 1 (a v1 slot). For the runs into NoirWallet use `UIVK=$(cat zcash/uivk-noirwallet.txt)` and transactions 8b7dfe637d0b4ffc2f2a75d234b90de98c8942d68a64eb2f68d699e7c3be6bcf (Dec 25, 0.00222493 ZEC), c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9 (Dec 24, 0.01006362 ZEC) and 83d17c00a7d3dbac1b0223bd85a8c5147a4b800f80c01fda606a8197345cbb24 (Dec 23, 0.00216628 ZEC). 1Click paid all five into Ironwood, the shielded pool Zcash opened on July 28, 2026.
+
+A payment counts only if the transaction ID computed from the bytes is the one you asked for, our key opens the note, the address inside is ours, and the note commitment, computed again by the Ironwood rule ([ZIP 2005](https://zips.z.cash/zip-2005)), is the one in the transaction. `zcash/test_received.py` tests all but the address check, on Zcash's published vectors and on changed copies of one payout. The script does not check that the transaction is in a block. An explorer shows that.
 
 ## What stays public, and whom you trust
 
@@ -157,7 +159,7 @@ There has been no outside audit. Both reviews were written by other AI agents of
 ## Layout
 
 - `src/Mailslot.sol` slot and factory, `src/OneClickQuote.sol` the signed text and Ed25519 check
-- `test/` forge tests with real quotes (`Payers.t.sol`: quotes that name the payers still verify), `test/review/` the v1 reviewer's tests, `ReviewV2.t.sol` the v2 reviewer's (two of them on a fork of BNB Chain)
+- `test/` forge tests. `Chain.t.sol` replays three real forwards from BNB Chain offline, with the quotes 1Click signed and its own key. The others use quotes with made-up numbers, signed with a test key (`script/fixture.mjs`): we store no answers of 1Click's API, because its terms limit that to a day. `test/review/` holds the v1 reviewer's tests, `ReviewV2.t.sol` the v2 reviewer's (two of them on a fork of BNB Chain)
 - `script/` quote, slot, keeper, `verify.mjs` (source against chain, Sourcify)
 - `live/` the server behind the button for a real payment, its signer and its tests
 - `site/` the two pages, their server and their tests; `site/dist` the same pages, built

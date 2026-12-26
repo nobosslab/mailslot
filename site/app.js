@@ -431,14 +431,17 @@ async function simulate(s, coin, q, { from, override } = {}) {
   const data = encodeFunctionData({ abi: forwardAbi, functionName: 'openAndForward', args: [s.ua, s.backup, TOKEN_ADDR[coin], q] });
   const block = await rpc('eth_blockNumber', []);
   const params = [{ to: FACTORY, data, ...(from ? { from } : {}) }, block, ...(override ? [override] : [])];
-  try {
-    await rpc('eth_call', params);
-    return { ok: true, block, data };
-  } catch (e) {
+  const silent = () => new Error('The BNB Chain node gave no usable answer, so the contract was not asked. Try again in a minute.');
+  let said;
+  try { said = await rpc('eth_call', params); } catch (e) {
+    if (!e.data && !/revert/i.test(e.message)) throw silent();
     let name = null;
     try { if (e.data) name = decodeErrorResult({ abi: forwardAbi, data: e.data }).errorName; } catch { /* unknown error */ }
     return { ok: false, block, data, name, text: name ? WHY[name] : `the call failed: ${e.message}` };
   }
+  // The factory returns the slot. Anything else did not come from it.
+  if (String(said).toLowerCase() !== `0x${computeAddress(s.ua, s.backup).slice(2).toLowerCase().padStart(64, '0')}`) throw silent();
+  return { ok: true, block, data };
 }
 // 1Click's price drifts against its own dollar values by about 1 percent within minutes (measured Dec 24), and the contract
 // refuses a quote under its 98.5 percent (BadPrice). Then ask again, TRIES times at most.

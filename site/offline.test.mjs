@@ -12,7 +12,10 @@ const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const html = read('dist/index.html');
 const bundle = read('dist/app.js');
 const ua = read('../test/ua.txt').trim();
-const bnb = JSON.parse(read('../test/raw-bnb.json'));
+// The shape of 1Click's answer, with made-up numbers and no signature that would hold.
+const made = { timestamp: '2026-12-22T20:16:29.000Z', signature: `ed25519:${'2'.repeat(86)}`, quote: { amountIn: '50000000000000000', amountInFormatted: '0.05', amountInUsd: '30.000000000000',
+  minAmountIn: '50000000000000000', amountOut: '4230000', amountOutFormatted: '0.0423', amountOutUsd: '29.610000000000', minAmountOut: '4145400', timeEstimate: 150, refundFee: '200000000000000', withdrawFee: '32000',
+  deadline: '2026-12-25T20:36:29.000Z', timeWhenInactive: '2026-12-25T20:36:29.000Z', depositAddress: '0x4444444444444444444444444444444444444444' } };
 const zero = '0x' + '0'.repeat(40);
 const mine = '0x' + '1'.repeat(40);
 const example = '0x1342bb5C65DeC9585db87cc9571cc8b3E6dBb9D6';
@@ -79,7 +82,7 @@ function page(options = {}) {
       if (options.quote) return options.quote(b);
       if (b.swapType === 'EXACT_INPUT') {
         // A shape for ABI encoding only. The simulated node supplies the call result.
-        return reply({ ...bnb, quoteRequest: b, quote: { ...bnb.quote, amountIn: b.amount } });
+        return reply({ ...made, quoteRequest: b, quote: { ...made.quote, amountIn: b.amount } });
       }
       assert.equal(b.dry, true);
       return reply({ timestamp: new Date().toISOString(), quoteRequest: b, quote: {
@@ -323,4 +326,18 @@ test('the local gas request stays with the same coin and balance the user saw', 
       assert.match(el('send-msg').textContent, /Mined/);
     }
   }
+});
+
+test('only a reply that names this slot counts as accepted by the contract', async () => {
+  const dead = () => ({ ok: false, status: 503, json: async () => ({}) });
+  for (const [answer, fine] of [[() => reply({ result: word(noBackup) }), true], [() => reply({ result: '0x' }), false], [() => reply({ result: null }), false], [() => reply({ result: word(demo) }), false], [dead, false]]) {
+    const { fire, el, type } = page({ balance: '0x1', simulate: answer });
+    await type('ua', ua); await fire('slot-form', 'submit'); await fire('fwd-btn');
+    assert.equal(/The contract accepts this quote/.test(el('fwd-kv').textContent), fine);
+    assert.equal(/gave no usable answer/.test(el('fwd-err').textContent), !fine);
+    assert.doesNotMatch(el('fwd-kv').textContent, /Refused/);
+  }
+  const { fire, el, type } = page({ balance: '0x1', simulate: () => reply({ error: { message: 'execution reverted', data: '0xa72952d8' } }) });
+  await type('ua', ua); await fire('slot-form', 'submit'); await fire('fwd-btn');
+  assert.match(el('fwd-kv').textContent, /Refused/);
 });
