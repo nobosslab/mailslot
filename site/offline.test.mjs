@@ -26,7 +26,7 @@ const reply = (value) => ({ ok: true, json: async () => value });
 
 class Element {
   constructor() {
-    this.dataset = {}; this.value = ''; this.listeners = {}; this.children = [];
+    this.dataset = {}; this.style = {}; this.value = ''; this.listeners = {}; this.children = [];
     this.hidden = false; this.disabled = false;
   }
   setAttribute(name, value) { this[name] = name === 'hidden' ? true : value; }
@@ -64,31 +64,36 @@ function page(options = {}) {
   };
   const type = (id, value) => { el(id).value = value; return fire(id, 'input'); };
   const calls = [], slots = [], quotes = [], wallet = [];
-  const zcash = { on() {}, removeListener() {}, async request({ method }) {
+  const zcash = { on() {}, removeListener() {}, async request({ method, params }) {
     wallet.push(method);
     if (method === 'zcash_requestAccounts') return options.accounts?.() ?? { shielded: ua };
+    if (method === 'zcash_sendTransaction' && options.send) return options.send(params);
     throw new Error('No wallet operation allowed');
   } };
   async function fetch(url, { body } = {}) {
-    if (url.endsWith('/run')) return reply({ now: Date.now() });
+    if (url.endsWith('/run')) return reply({ now: Date.now(), ...options.live?.(body && JSON.parse(body)) });
+    if (url.includes('/status?')) return reply(options.status ?? { status: 'SUCCESS', swapDetails: {} });
     const b = JSON.parse(body);
     if (url.endsWith('/quote')) {
       quotes.push(b);
       if (options.quote) return options.quote(b);
-      if (b.swapType === 'EXACT_INPUT') return reply(bnb);
+      if (b.swapType === 'EXACT_INPUT') {
+        // A shape for ABI encoding only. The simulated node supplies the call result.
+        return reply({ ...bnb, quoteRequest: b, quote: { ...bnb.quote, amountIn: b.amount } });
+      }
       assert.equal(b.dry, true);
       return reply({ timestamp: new Date().toISOString(), quoteRequest: b, quote: {
         amountOut: b.amount, minAmountOut: b.amount, amountIn: '610000', minAmountIn: '605000',
         amountInUsd: '5.01', refundFee: '1000', timeEstimate: 120,
       } });
     }
-    if (b.method === 'eth_getBalance') return reply({ result: '0x0' });
+    if (b.method === 'eth_getBalance') return reply({ result: options.balance ?? '0x0' });
     if (b.method === 'eth_getCode') return reply({ result: '0x' });
     if (b.method === 'eth_blockNumber') return reply({ result: '0x1234567' });
     assert.equal(b.method, 'eth_call');
     const data = b.params[0].data;
-    if (data.startsWith('0x70a08231')) return reply({ result: word('0x0') });
-    if (data === '0x3850c7bd') return reply({ result: word('0x1') });
+    if (data.startsWith('0x70a08231')) return reply({ result: word(b.params[0].to.toLowerCase().startsWith('0x55d3') ? options.usdt ?? '0x0' : '0x0') });
+    if (data === '0x3850c7bd') return reply({ result: word(options.pool ?? '0x1') });
     if (data.startsWith('0x41e42535')) {
       const backup = '0x' + data.slice(98, 138).toLowerCase();
       const recipient = Buffer.from(data.slice(202), 'hex').toString().replace(/\0+$/, '');
@@ -101,13 +106,15 @@ function page(options = {}) {
     if (options.simulate) return options.simulate(calls.length);
     return calls.length % 2 ? reply({ result: word(demo) }) : reply({ error: { data: '0xa72952d8' } });
   }
-  const window = { addEventListener() {}, noirwallet: { isNoirWallet: true, zcash } };
-  const document = { readyState: 'complete', createElement: () => new Element(), getElementById: el, querySelectorAll: () => [] };
-  runInNewContext(bundle, {
+  const window = { addEventListener() {}, noirwallet: { isNoirWallet: true, zcash }, ethereum: options.eth };
+  const document = { readyState: 'complete', createElement: () => new Element(), getElementById: el,
+    querySelectorAll: (selector) => selector.startsWith('#pay-form ')
+      ? ['pay-to','pay-refund','pay-amount','pay-noir','pay-btn','pay-example','pay-forget'].map(el) : [] };
+  runInNewContext(options.bundle ?? bundle, {
     window, document, fetch, location: { hostname: options.host ?? 'localhost', search: '' },
-    localStorage: { getItem() { return null; } },
-    URLSearchParams, Uint8Array, TextEncoder, TextDecoder, crypto, AbortSignal,
-    setTimeout, clearTimeout, setInterval() {}, console,
+    localStorage: options.storage ?? { getItem() { return null; } },
+    URLSearchParams, Uint8Array, TextEncoder, TextDecoder, crypto: options.crypto ?? crypto, AbortSignal,
+    setTimeout: options.timer ?? setTimeout, clearTimeout, setInterval() {}, console,
   }, { filename: 'site/dist/app.js' });
   return { el, type, fire, wallet, quotes, calls, slots };
 }
@@ -192,4 +199,128 @@ test('Pay example preserves all three inputs and invalidates a prior payment but
   assert.ok(el('pay-send'));
   assert.deepEqual(quotes.map((q) => q.recipient), [mine, el('ex-to').textContent, mine]);
   assert.ok(quotes.every((q) => q.dry));
+});
+
+test('a wallet that added BNB Chain but stayed on another network is never asked to send', async () => {
+  const asked = [];
+  const eth = { async request({ method }) {
+    asked.push(method);
+    if (method === 'eth_requestAccounts') return [mine];
+    if (method === 'eth_chainId') return '0x1';
+    if (method === 'wallet_switchEthereumChain') throw Object.assign(new Error('unknown chain'), { code: 4902 });
+    if (method === 'wallet_addEthereumChain') return null;
+    throw new Error('unexpected ' + method);
+  } };
+  const { fire, el, type } = page({ eth, balance: '0x1', simulate: () => reply({ result: word(noBackup) }) });
+  await type('ua', ua); await fire('slot-form', 'submit'); await fire('fwd-btn');
+  await fire('send-btn');
+  assert.ok(asked.includes('wallet_addEthereumChain'));
+  assert.ok(!asked.includes('eth_sendTransaction'));
+  assert.match(el('send-msg').textContent, /BNB Chain/);
+});
+
+test('a late connection to a gas wallet cannot forward a previous form', async () => {
+  let release;
+  const asked = [];
+  const eth = { async request({ method }) {
+    asked.push(method);
+    if (method === 'eth_requestAccounts') return new Promise((ok) => { release = () => ok([mine]); });
+    if (method === 'eth_chainId') return '0x38';
+    throw new Error('unexpected ' + method);
+  } };
+  const { fire, el, type } = page({ eth, balance: '0x1', simulate: () => reply({ result: word(noBackup) }) });
+  await type('ua', ua); await fire('slot-form', 'submit'); await fire('fwd-btn');
+  const pending = fire('send-btn');
+  await type('backup', mine);
+  release(); await pending;
+  assert.equal(el('fwd-out').hidden, true);
+  assert.ok(!asked.includes('eth_sendTransaction'));
+});
+
+test('an expired visitor turn offers no gas payment', async () => {
+  const at = Date.now() - 150000, methods = [];
+  const eth = { async request({ method }) { methods.push(method); } };
+  let started;
+  const { fire, el } = page({ host: 'judge.invalid', eth, timer() {}, live(body) {
+    if (body) started = body;
+    return started ? { started: !!body, run: { n: 9, at, hand: true, wait: 'hand', pay: { at }, forwards: [] } } : { open: true };
+  } });
+  await setImmediate();
+  el('live-hand').checked = true;
+  await fire('live-btn');
+  assert.equal(started.hand, true);
+  assert.equal(el('live-forward').hidden, true);
+  assert.deepEqual(methods, []);
+});
+
+const hash = '0x' + '9'.repeat(64);
+function walletOnBnb() {
+  const submitted = [];
+  return { submitted, async request({ method, params }) {
+    if (method === 'eth_requestAccounts') return [mine];
+    if (method === 'eth_chainId') return '0x38';
+    if (method === 'eth_sendTransaction') { submitted.push(params[0]); return hash; }
+    if (method === 'eth_getTransactionReceipt') return { status: '0x1', blockNumber: '0x1' };
+    throw new Error('unexpected ' + method);
+  } };
+}
+
+test('the public gas step only follows a local opt-in and a matching live turn', async () => {
+  for (const optIn of [false, true]) {
+    const at = Date.now(), eth = walletOnBnb();
+    let posted, tick;
+    const run = { n: 6, at, hand: true, wait: 'hand', pay: { at }, forwards: [] };
+    const { el, fire, quotes, calls } = page({ host: 'judge.invalid', eth, usdt: '0x1bc16d674ec80000',
+      timer(resume, ms) { if (ms === 2500) tick = resume; },
+      live(body) {
+        if (body) posted = body;
+        return posted ? { started: !!body, run, payer: mine } : { open: true };
+      } });
+    await setImmediate();
+    el('live-hand').checked = optIn;
+    await fire('live-btn');
+    assert.equal(posted.hand, optIn);
+    assert.equal(el('live-forward').hidden, !optIn);
+    await fire('live-forward');
+    assert.equal(eth.submitted.length, Number(optIn), el('live-msg').textContent);
+    if (!optIn) continue;
+    // After the wallet replies there can still be no server-side forward.
+    assert.equal(el('live-msg').textContent, '');
+    assert.equal(el('live-forward').hidden, true);
+    assert.equal(eth.submitted[0].value, '0x0');
+    assert.equal(eth.submitted[0].data, calls[0][0].data);
+    assert.equal(eth.submitted[0].to.toLowerCase(), calls[0][0].to.toLowerCase());
+    assert.equal(quotes[0].refundTo, demo.toLowerCase());
+    assert.deepEqual(quotes[0].connectedWallets, [mine]);
+    assert.equal(BigInt(quotes[0].amount), 2n * 10n ** 18n);
+    run.wait = undefined;
+    run.forwards.push({ hash: '0x' + '1'.repeat(64), at: at + 5000, own: false });
+    tick(); await setImmediate();
+    assert.match(el('live-list').textContent, /another wallet/);
+    run.forwards[0].hash = hash;
+    tick(); await setImmediate();
+    assert.match(el('live-list').textContent, /your wallet/);
+    assert.equal(el('live-forward').hidden, true);
+  }
+});
+
+test('the local gas request stays with the same coin and balance the user saw', async () => {
+  for (const change of ['none', 'coin', 'amount']) {
+    const eth = walletOnBnb();
+    const opts = { eth, balance: '0x1', simulate: () => reply({ result: word(noBackup) }) };
+    const { el, type, fire, calls } = page(opts);
+    await type('ua', ua); await fire('slot-form', 'submit'); await fire('fwd-btn');
+    if (change === 'coin') { opts.balance = '0x0'; opts.usdt = '0x20'; }
+    if (change === 'amount') opts.balance = '0x2';
+    await fire('send-btn');
+    if (change !== 'none') {
+      assert.equal(eth.submitted.length, 0, change);
+      assert.match(el('send-msg').textContent, /changed/);
+    } else {
+      assert.equal(eth.submitted.length, 1, el('send-msg').textContent);
+      assert.equal(eth.submitted[0].value, '0x0');
+      assert.equal(eth.submitted[0].data, calls.at(-1)[0].data);
+      assert.match(el('send-msg').textContent, /Mined/);
+    }
+  }
 });

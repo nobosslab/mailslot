@@ -378,7 +378,7 @@ try {
     await pg.click('#send-btn');
     await pg.waitForFunction(() => /Sent:|Not sent|declined/.test(document.getElementById('send-msg')?.textContent), null, { timeout: 70000 }).catch(() => {});
     const asked = await pg.evaluate(() => window.__eth.filter((x) => x.method !== 'eth_getTransactionReceipt'));
-    ok('local: wallet asked eth_requestAccounts, eth_chainId, switch (unknown chain), add 0x38, then one eth_sendTransaction (later only receipts)', asked.map((x) => x.method).join(' ') === 'eth_requestAccounts eth_chainId wallet_switchEthereumChain wallet_addEthereumChain eth_sendTransaction' && asked[3].params[0].chainId === '0x38', asked.map((x) => x.method).join(' '));
+    ok('local: wallet asked eth_requestAccounts, eth_chainId, switch (unknown chain), add 0x38, recheck after adding and before sending, then one eth_sendTransaction (later only receipts)', asked.map((x) => x.method).join(' ') === 'eth_requestAccounts eth_chainId wallet_switchEthereumChain wallet_addEthereumChain eth_chainId eth_chainId eth_sendTransaction' && asked[3].params[0].chainId === '0x38', asked.map((x) => x.method).join(' '));
     await answered(qs);
     const tx = asked.find((x) => x.method === 'eth_sendTransaction')?.params[0];
     const last = qs[qs.length - 1]; const dep = last?.answer?.quote?.depositAddress;

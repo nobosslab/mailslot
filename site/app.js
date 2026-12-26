@@ -174,6 +174,14 @@ let slotRun = 0; // an answer for inputs that have changed since is dropped
 // The address on the card always belongs to what stands in the form: any change takes it off the page.
 function dropSlot() { slotRun++; current = null; showMsg('ua-ours', ''); for (const id of ['slot-out', 'fwd-out', 'quote-out']) $(id).hidden = true; showMsg('fwd-err', ''); showMsg('quote-err', ''); }
 
+// A browser can restore fields without an input event.
+function stillCurrent(s) {
+  if (!s || s !== current) return false;
+  if (checkUa($('ua').value).ua === s.ua && checkBackup($('backup').value).backup === s.backup) return true;
+  dropSlot();
+  return false;
+}
+
 async function computeSlot() {
   showMsg('slot-err', ''); dropSlot(); const run = slotRun;
   const u = checkUa($('ua').value);
@@ -484,7 +492,7 @@ async function forwardNow() {
         el('button', { type: 'button', id: 'send-btn' }, 'Send with my wallet'),
         el('p', { class: 'msg', id: 'send-msg', 'aria-live': 'polite' }),
         el('div', { class: 'status', id: 'send-status', 'data-live': '1', hidden: '' }));
-      $('send-btn').addEventListener('click', sendWithWallet);
+      $('send-btn').addEventListener('click', () => sendWithWallet(s, coin, amount));
     }
   } catch (e) {
     if (run === slotRun) showMsg('fwd-err', `Forward now stopped: ${e.message}`, 'err');
@@ -498,6 +506,7 @@ async function forwardNow() {
 // Nothing the server says is trusted beyond numbers and transaction hashes in the right form.
 const LIVE = 'https://mailslot.nobosslab.com/run'; const FOR = new URLSearchParams(location.search).get('for') || '';
 const HASH = /^0x[0-9a-f]{64}$/;
+let offeredGas = false;
 let live = null; let mine = 0; let watch = false; let liveAt = 0; let turn = ''; // turn: what the visitor's own wallet is doing
 const isTime = (t) => Number.isFinite(t) && t > 0; const secs = (ms) => Math.max(0, Math.round(ms / 1000));
 const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -519,15 +528,15 @@ function showRun() {
   const tx = (h) => (HASH.test(h) ? link(`https://bscscan.com/tx/${h}`, short(h)) : '');
   const step = (done, name, text, x) => el('li', done ? {} : { class: 'wait' }, el('strong', {}, name), ` ${done ? text : ''}`, done ? x : '');
   const paid = isTime(r.pay?.at); const sent = f && isTime(f.at); const out = end?.status === 'SUCCESS';
-  const rows = [step(paid, 'Paid in', '2 USDT, by our wallet', tx(r.pay?.hash)), step(sent, 'Forwarded', `by ${f?.own ? 'our server' : own && turn === 'sent' ? 'your wallet' : 'another wallet'}, ${sent && paid && secs(f.at - r.pay.at) ? `${secs(f.at - r.pay.at)} s later` : 'in the same second'}`, tx(f?.hash)),
+  const rows = [step(paid, 'Paid in', '2 USDT, by our wallet', tx(r.pay?.hash)), step(sent, 'Forwarded', `by ${f?.own ? 'our server' : own && turn && turn === f?.hash ? 'your wallet' : 'another wallet'}, ${sent && paid && secs(f.at - r.pay.at) ? `${secs(f.at - r.pay.at)} s later` : 'in the same second'}`, tx(f?.hash)),
     step(out, 'Arrived', `${Number(end?.zec) || '?'} ZEC, shielded, in ${out && sent ? secs(end.at - f.at) : 0} s`, /^[0-9a-f]{64}$/.test(end?.zcash) ? link(`https://cipherscan.app/tx/${end.zcash}`, short(end.zcash)) : '')];
   const key = JSON.stringify([r.n, paid, f, end, turn]); if ($('live-list').dataset.key !== key) { $('live-list').dataset.key = key; $('live-list').replaceChildren(...rows); }
   const passed = `${secs(now - r.at)} s since it was started. `;
   $('live-now').textContent = out ? `Done, ${secs(end.at - r.at)} s from the press to the ZEC. ${usd(end.usd)} of 2 arrived, because 1Click's fee for a payout in ZEC is the same for any amount.${r.refused ? ` The contract refused ${Number(r.refused)} ${r.refused > 1 ? 'quotes' : 'quote'} on the way.` : ''}`
     : end ? 'This one took too long. The money is in our slot or with 1Click, and the next payment takes it along.'
       : passed + (!paid ? 'BNB Chain is taking the payment.' : r.wait === '1click' ? '1Click does not answer. The money waits where it is, and our server keeps asking.' : f?.back ? 'The swap failed and the money comes back into the slot. Then it is forwarded again.' : sent ? '1Click swaps it into ZEC. So far that took between 80 seconds and 4 minutes.'
-        : r.wait === 'hand' ? (own ? 'Your turn. After 100 seconds our server does it.' : 'The visitor who started it forwards it with their own wallet.') : r.wait === 'price' ? "The contract refused 1Click's quote: too expensive. Asking for another." : r.wait === 'chain' ? 'Waiting for BNB Chain.' : '1Click signs a quote, the contract checks it.');
-  $('live-forward').hidden = !(own && r.wait === 'hand' && turn !== 'sent' && !end);
+        : r.wait === 'hand' ? (canForward(r) ? 'Your turn. After 100 seconds our server does it.' : 'The visitor who started it forwards it with their own wallet.') : r.wait === 'price' ? "The contract refused 1Click's quote: too expensive. Asking for another." : r.wait === 'chain' ? 'Waiting for BNB Chain.' : '1Click signs a quote, the contract checks it.');
+  $('live-forward').hidden = !canForward(r);
   const box = $('live-status'); if (end && f && /^0x[0-9a-fA-F]{40}$/.test(f.deposit) && box.dataset.deposit !== f.deposit) { box.dataset.deposit = f.deposit; box.hidden = false; liveStatus(box); }
   if (!end) { box.hidden = true; box.dataset.deposit = ''; }
 }
@@ -542,10 +551,12 @@ async function followLive() {
 }
 async function startLive() {
   const b = $('live-btn'); if (watch) return;
+  mine = 0; offeredGas = false; turn = '';
   b.disabled = true; b.style.minWidth = `${b.offsetWidth}px`; $('live-msg').textContent = ''; // a double press must not land on the button beside it
   try {
     if (live?.open && !live.run) {
-      b.textContent = 'Starting...'; turn = ''; const v = await askServer({ hand: !$('live-hand-row').hidden && $('live-hand').checked });
+      b.textContent = 'Starting...'; offeredGas = !$('live-hand-row').hidden && $('live-hand').checked === true;
+      const v = await askServer({ hand: offeredGas });
       if (v.started) mine = v.run?.n ?? 0;
       else if (!v.run) showMsg('live-msg', v.why === '1click' ? '1Click, the swap service, does not answer right now, so nothing was sent. Try again in a few minutes.' : 'It could not start right now. Nothing was sent.', 'err');
     } else await askServer();
@@ -554,7 +565,13 @@ async function startLive() {
   } catch { showMsg('live-msg', 'Our server does not answer right now. The check below works without it.', 'err'); } finally { showButton(); }
 }
 // The forward of our own payment by the visitor's own wallet: it pays the gas and can send the money only to our Zcash address.
+function canForward(r) {
+  return watch && offeredGas && mine > 0 && r?.n === mine && r.hand && r.wait === 'hand' && !turn && !r.end &&
+    isTime(r.pay?.at) && live.now + Date.now() - liveAt < r.pay.at + 100000;
+}
 async function forwardOurs() {
+  if (!canForward(live?.run)) return;
+  const run = mine;
   const b = $('live-forward'); const say = (t) => showMsg('live-msg', t, 'err'); let asked = false; say('');
   b.disabled = true;
   try {
@@ -562,7 +579,11 @@ async function forwardOurs() {
     if (!h.USDT) throw new Error('the slot is empty already, somebody was faster');
     b.textContent = 'Asking 1Click...'; const { sim } = await askUntilFair(OURS, 'USDT', h.USDT, { from: account }, { connectedWallets: isAddress(live.payer || '') ? [live.payer.toLowerCase()] : [] });
     if (!sim.ok) throw new Error(`the contract refuses this quote${sim.name ? ` (${sim.name})` : ''}`);
-    b.textContent = 'Confirm in your wallet...'; asked = true; await eth.request({ method: 'eth_sendTransaction', params: [{ from: account, to: FACTORY, data: sim.data, value: '0x0' }] }); turn = 'sent'; showRun();
+    await requireBsc(eth);
+    if (mine !== run || !canForward(live?.run)) throw new Error('the time to forward has ended');
+    b.textContent = 'Confirm in your wallet...'; asked = true;
+    const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from: account, to: FACTORY, data: sim.data, value: '0x0' }] });
+    if (mine === run) { turn = HASH.test(hash) ? hash : 'unknown'; showRun(); }
   } catch (e) { say(userSaidNo(e) ? 'Your wallet declined. Nothing was sent, our server will forward it.' : asked ? `Your wallet reported an error: ${e?.message || e}. Look at its history.` : `Not sent: ${e?.message || e}.`); } finally { b.disabled = false; b.textContent = 'Forward it with my wallet'; }
 }
 
@@ -821,36 +842,48 @@ async function bscAccount(eth) {
       if (e?.code !== 4902 && !/unrecognized|not added|unknown chain/i.test(String(e?.message))) throw e;
       await eth.request({ method: 'wallet_addEthereumChain', params: [BSC] });
     }
+    await requireBsc(eth); // adding a chain does not necessarily select it
   }
   return account;
 }
-async function sendWithWallet() {
-  if (!LOCAL) return; // never on a public host
-  const s = current; if (!s) return;
-  const btn = $('send-btn'); const say = (t, k) => showMsg('send-msg', t, k);
+async function requireBsc(eth) {
+  if (await eth.request({ method: 'eth_chainId' }) !== BSC.chainId) throw new Error('select BNB Chain in your wallet and try again');
+}
+async function sendWithWallet(s, coin, amount) {
+  if (!LOCAL || !stillCurrent(s)) return;
+  const btn = $('send-btn');
+  const showing = () => btn === $('send-btn') && stillCurrent(s);
+  const say = (t, k) => { if (showing()) showMsg('send-msg', t, k); };
   const eth = window.ethereum;
   if (!eth?.request) { say('No browser wallet found (window.ethereum). Install one, for example NoirWallet or MetaMask, and reload.', 'err'); return; }
   btn.disabled = true; btn.textContent = 'Waiting for your wallet...'; let asked = false;
   try {
     const account = await bscAccount(eth);
+    if (!showing()) return;
     btn.textContent = 'Reading the slot...';
     const h = await holdings(s.slot);
-    const coin = await pickCoin(h);
-    if (!coin) throw new Error('the slot is empty. Pay USDT, USDC or BNB into it first');
+    if (!showing()) return;
+    if (h[coin] !== amount) throw new Error(`the ${coin} balance changed. Press Forward now for a new check`);
     btn.textContent = 'Asking 1Click...';
     const { q, sim, refused } = await askUntilFair(s, coin, h[coin], { from: account }, { connectedWallets: [account.toLowerCase()], onRefused: () => { btn.textContent = 'Too expensive, asking again...'; } });
+    if (!showing()) return;
+    if (q.amount !== amount) throw new Error('the quoted amount changed. Press Forward now for a new check');
     showForward(s, coin, h[coin], false, q, sim, [['From', account], ...askedAgain(refused)]);
     if (!sim.ok) throw new Error(`the contract refuses this quote${sim.name ? ` (${sim.name})` : ''}, nothing was sent`);
+    await requireBsc(eth);
+    if (!showing()) return;
     btn.textContent = 'Confirm in your wallet...'; asked = true;
     const hash = await eth.request({ method: 'eth_sendTransaction', params: [{ from: account, to: FACTORY, data: sim.data, value: '0x0' }] });
+    if (!showing()) return;
     const m = $('send-msg'); m.className = 'msg';
     m.replaceChildren('Sent: ', link(`https://bscscan.com/tx/${hash}`, short(hash)), '. Waiting for BNB Chain and 1Click...');
     follow(eth, hash, q.depositAddress, coin);
   } catch (e) {
     const text = String(e?.message || e);
+    if (userSaidNo(e)) asked = false;
     say(userSaidNo(e) ? 'Your wallet declined. Nothing was sent.' : asked ? `Your wallet reported an error: ${text}. Look at its history before you try again.` : `Not sent: ${text}`, 'err');
   } finally {
-    btn.disabled = false; btn.textContent = 'Send with my wallet';
+    btn.disabled = asked; btn.textContent = 'Send with my wallet';
   }
 }
 // The receipt, then 1Click's status for the deposit address until it ends (at most an hour). The receipt comes from the
