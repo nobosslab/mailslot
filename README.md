@@ -54,7 +54,7 @@ Earlier runs on the first version, including one 1Click refunded when ZEC moved 
 
 The contract refuses: another Zcash address or any changed field, a quote older than 15 minutes, a deadline that would let 1Click hold a failed swap more than 3 hours past its usual 3 days, slippage outside 0.3 to 3 percent, less than 98.5 percent of the signed dollar value in (counting the signed payout fee), anything but the whole balance, a refund fee over 2 percent, a deposit address used before.
 
-The way out, if 1Click ever stops: only the backup key. Either a BNB Chain account (`rescue`) or the key of a transparent Zcash address: the Zcash wallet signs `rescueText(token, to)` as an ordinary "Zcash Signed Message" and anybody submits it to `rescueSigned`, checked with `ecrecover`. Backup zero means no way out.
+**The backup can withdraw the entire balance of any asset at any time**, even while 1Click is working. Use only a key you control. Either a BNB Chain account (`rescue`) or the key of a transparent Zcash address: the Zcash wallet signs `rescueText(token, to)` as an ordinary "Zcash Signed Message" and anybody submits it to `rescueSigned`, checked with `ecrecover`. Backup zero means no way out.
 
 ## Contracts and scripts
 
@@ -110,6 +110,10 @@ On the web you get a practice quote and see this request, nothing more. On local
 Use a refund address that is not a slot's: refund addresses are recorded publicly on NEAR. The page refuses the slot in its form; it cannot know your others.
 
 ## Test the site
+
+Run `node --test site/offline.test.mjs` with no installation or network. The seven tests load the shipped page with sample replies. They check that the examples leave your addresses, amount and backup alone, even after an error or wallet connection. With Playwright and Chromium installed, `node site/examples.test.mjs` checks the same separation in the browser.
+
+**If you used an older demo**, check which backup and recipient you chose before using an address. Until December 26 the examples filled the working forms. A new recipient could keep the example backup. Do not send funds to that slot. Generate a new slot with your own backup and verify that the address changed.
 
 ```sh
 sh site/build.sh

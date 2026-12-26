@@ -452,7 +452,7 @@ try {
     await pg.click('#try-ours');
     await pg.waitForFunction(() => document.getElementById('try-end').textContent || document.getElementById('try-err').textContent, null, { timeout: 70000 });
     const said = await pg.$$eval('#try-list li', (ls) => ls.map((l) => l.textContent)); await answered(qs);
-    ok('try: the filled-in address is called ours, with a warning', /OUR address/.test(await pg.textContent('#ua-ours')) && (await pg.getAttribute('#ua-ours', 'class')) === 'msg warn');
+    ok('try: the example leaves the visitor’s address and backup blank', !(await pg.inputValue('#ua')) && !(await pg.inputValue('#backup')));
     ok('try: on a phone the answer is on the screen without scrolling', await pg.$eval('#try-out', (e) => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.top < 200; }), `card starts at ${await pg.$eval('#try-out', (e) => Math.round(e.getBoundingClientRect().top))}px of 687`);
     ok('try: a quote under the price rule is refused by the contract, the page says so and asks again', qs.length >= 2 && /The contract refused .*\(BadPrice\)/.test(said[1]), said[1]);
     const lines = said.filter((l) => !/BadPrice/.test(l)); cs.splice(0, qs.length - 1);
@@ -460,7 +460,7 @@ try {
     ok('try: one press computes our slot, the address the USDT of step 1 went to', (await slotOf(OURS.ua, OURS.backup)) === OURS.slot && lines[0]?.includes(OURS.slot) && /paid to exactly this address/.test(lines[0]), lines[0] || await pg.textContent('#try-err'));
     ok('try: a real quote, accepted by the contract at a named block', qs.every((x) => x.dry === false && x.refundTo === OURS.slot.toLowerCase()) && /signed a real quote/.test(lines[1]) && /block [\d,]{9,}: accepted\.$/.test(lines[2]) && args[0]?.[3].depositAddress === dep, lines[2]);
     ok('try: the same quote with one digit of the deposit address changed is refused, NotSigned', cs.length === 2 && args[1][3].depositAddress !== dep && args[1][3].depositAddress.slice(0, -1).toLowerCase() === dep.slice(0, -1).toLowerCase() && args[1][3].amountOut === args[0][3].amountOut && /refused, NotSigned/.test(lines[3]), lines[3]);
-    ok('try: no wallet asked, no send button, says nothing was sent, no script errors', (await pg.evaluate(() => window.__eth.length)) === 0 && !(await pg.$('#send-btn')) && /Nothing was sent/.test(await pg.textContent('#try-end')) && errs.length === 0 && (await pg.inputValue('#ua')) === OURS.ua, errs.join(' | '));
+    ok('try: no wallet asked, no send button, says nothing was sent, no script errors', (await pg.evaluate(() => window.__eth.length)) === 0 && !(await pg.$('#send-btn')) && /Nothing was sent/.test(await pg.textContent('#try-end')) && errs.length === 0, errs.join(' | '));
     await pg.screenshot({ path: `${shots}390-try.png` });
     await pg.close();
   }
@@ -529,6 +529,9 @@ try {
     await pg.fill('#ua', OURS.ua); await pg.fill('#backup', OURS.backup); await pg.click('#slot-btn'); await pg.waitForSelector('#slot-out:not([hidden])', { timeout: 15000 });
     ok('slot card: our own example is called ours, not "your slot"', /^Our slot .*Do not pay into it/.test(await pg.textContent('#slot-label')));
     await pg.fill('#ua', ua); ok('slot card: goes away when another address is typed', await pg.isHidden('#slot-out'));
+    await pg.click('#slot-btn');
+    ok('slot card: our backup cannot control a visitor’s rescue', await pg.isHidden('#slot-out') && /example backup/.test(await pg.textContent('#backup-msg')));
+    await pg.fill('#backup', backup);
     await pg.route('https://bsc-rpc.publicnode.com/**', (r) => r.fulfill({ status: 503, body: '' })); await pg.click('#slot-btn'); await pg.waitForFunction(() => document.getElementById('slot-err').textContent, null, { timeout: 15000 });
     ok('slot card: stays away when the BNB Chain node fails', await pg.isHidden('#slot-out')); await pg.unroute('https://bsc-rpc.publicnode.com/**');
     await pg.route('https://bsc-rpc.publicnode.com/**', (r) => { const b = r.request().postDataJSON(); return b.method === 'eth_call' && b.params[0].to === FACTORY ? r.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ jsonrpc: '2.0', id: b.id, result: `0x${'0'.repeat(24)}${ACCOUNT.slice(2)}` }) }) : r.continue(); });

@@ -178,6 +178,9 @@ async function computeSlot() {
   showMsg('slot-err', ''); dropSlot(); const run = slotRun;
   const u = checkUa($('ua').value);
   const b = checkBackup($('backup').value);
+  if (u.ua && u.ua !== OURS.ua && b.backup === OURS.backup) {
+    b.err = 'The example backup belongs to No Boss Lab. Replace it with an address you control before computing your slot.';
+  }
   showMsg('ua-msg', u.err, u.err && 'err');
   const calm = u.err && b.note; // no slot yet, so nothing to warn about
   showMsg('backup-msg', b.err || calm || b.warn, b.err ? 'err' : calm ? '' : b.warn ? 'warn' : '');
@@ -574,10 +577,10 @@ async function tryOurs() {
   show();
   btn.disabled = true; btn.textContent = 'Checking...';
   try {
-    $('ua').value = OURS.ua; $('backup').value = OURS.backup; noirNote(); noirBackupNote('');
-    const s = await computeSlot();
-    if (!s) throw new Error($('slot-err').textContent || 'the slot could not be computed');
-    say('Our contract on BNB Chain computed the slot: ', el('code', { class: 'addr' }, s.slot), s.slot === OURS.slot ? '. The USDT in step 1 was paid to exactly this address.' : '. This is not the address paid in step 1. It should be.');
+    // Never use the visitor's form as storage for an example. The backup controls rescue.
+    const s = { ...OURS, slot: await slotOf(OURS.ua, OURS.backup) };
+    if (s.slot !== OURS.slot) throw new Error('the address differs from the slot in step 1');
+    say('Our contract on BNB Chain computed the slot: ', el('code', { class: 'addr' }, s.slot), '. The USDT in step 1 was paid to exactly this address.');
     const amount = parseUnits('0.01', 18); const override = { [s.slot]: { balance: toHex(amount) } };
     const { q, sim: good, refused } = await askUntilFair(s, 'BNB', amount, { override }, { onRefused: () => { btn.textContent = 'Too expensive, asking again...'; } });
     if (refused) say(askedAgain(refused)[0][1]);
@@ -588,7 +591,7 @@ async function tryOurs() {
       const bad = await simulate(s, 'BNB', { ...q, depositAddress: d.slice(0, -1) + (d.endsWith('0') ? '1' : '0') }, { override });
       say('The same quote with one digit of the payment address changed: ', el('strong', {}, bad.ok ? 'accepted. It should not be' : `refused, ${bad.name || 'reason unknown'}`), '.');
     }
-    $('try-end').textContent = 'Nothing was sent. The slot is empty now, so the contract was asked what it would do with 0.01 BNB in it.' + (current === s ? ' The form below is filled in with the same address.' : '');
+    $('try-end').textContent = 'Nothing was sent. We simulated a balance of 0.01 BNB in our slot. Your form is unchanged.';
     show();
   } catch (e) {
     showMsg('try-err', `The check stopped: ${e.message}`, 'err');
@@ -689,19 +692,24 @@ function showPay(p, q) {
   $('pay-kv').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', {}, v))));
   $('pay-out').hidden = false;
 }
-async function payQuote() {
+async function payQuote(example = false) {
   dropPay(); const run = payRun;
-  const p = payInputs(); if (!p) return;
+  const p = example ? { to: $('ex-to').textContent, refund: $('ex-refund').textContent, amount: '5' } : payInputs();
+  if (!p) return;
   const btn = $('pay-btn');
   btn.disabled = true; btn.textContent = 'Asking 1Click...';
   try {
     const q = await askPay({ dry: true, ...p });
     if (run !== payRun) return;
-    showPay(p, q); pay = { ...p, amountIn: q.amountIn };
+    showPay(p, q);
+    if (!example) pay = { ...p, amountIn: q.amountIn };
     const next = $('pay-next');
     next.append(el('p', { class: 'small' }, 'Simulated: with a real quote, NoirWallet would get this request from the page, and the wallet would ask you before it signs.'),
       el('pre', {}, el('code', { id: 'pay-request' }, JSON.stringify({ method: 'zcash_sendTransaction', params: [payRequest('the t1 address 1Click makes for a real quote', zecs(q.amountIn))] }, null, 2))));
-    if (!LOCAL) {
+    if (example) {
+      $('pay-kv').prepend(el('tr', {}, el('th', {}, 'Example only'), el('td', {}, 'Both addresses belong to No Boss Lab. Your form is unchanged.')));
+      next.append(el('p', { class: 'small' }, 'There is no pay button on the web or for this example. For a different quote, enter your own details above.'));
+    } else if (!LOCAL) {
       next.append(el('p', { class: 'small' }, 'It stops here. There is no pay button on the web, so nobody uses a service of ours. To pay for real, run the page on your own computer (the command under "Run it yourself"):'),
         el('pre', { class: 'wrapped' }, el('code', {}, RUN_IT)));
     } else if (Number(p.amount) > PAY_MAX) {
@@ -897,10 +905,7 @@ function init() {
   $('backup').addEventListener('input', () => { dropSlot(); const b = checkBackup($('backup').value); showMsg('backup-msg', b.err || b.note || b.warn, b.err ? 'err' : b.note ? '' : 'warn'); noirBackupNote(''); });
   $('pay-form').addEventListener('submit', (e) => { e.preventDefault(); payQuote(); });
   $('pay-noir').addEventListener('click', refundFromNoir);
-  $('pay-example').addEventListener('click', () => {
-    $('pay-to').value = $('ex-to').textContent; $('pay-refund').value = $('ex-refund').textContent; $('pay-amount').value = '5';
-    showMsg('pay-noir-msg', ''); payQuote();
-  });
+  $('pay-example').addEventListener('click', () => payQuote(true));
   for (const id of ['pay-to', 'pay-amount', 'pay-refund']) $(id).addEventListener('input', () => { dropPay(); showMsg(`${id}-msg`, ''); });
   $('pay-forget').addEventListener('click', () => { keepPay(null); showLast(); });
   showLast(); window.addEventListener('storage', showLast); // paid in another tab

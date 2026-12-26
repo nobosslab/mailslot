@@ -26,7 +26,7 @@
 <header class="wrap">
   <p class="kicker">Mailslot. BNB Privacy Hackathon, ZEC track</p>
   <h1>Get paid on BNB Chain, hold shielded ZEC, pay out USDT</h1>
-  <p class="lead">Mailslot gives you an ordinary BNB Chain address. Anyone pays USDT, USDC or BNB into it. Anybody can forward it, and shielded ZEC arrives in your Zcash wallet.</p>
+  <p class="lead">Give clients one BNB Chain address for invoices. They pay in USDT, USDC or BNB. A forwarder pays gas to swap it into shielded ZEC for you.</p>
   <p class="label" id="trail-label">Real money, there and back, Dec 24:</p>
   <ol class="trail">
     <li><strong>Paid in</strong> 8.09 USDT, by a swap we ordered <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
@@ -39,7 +39,7 @@
     <button type="button" id="try-ours" class="ghost">Try it with our address, no wallet needed</button>
   </div>
   <label id="live-hand-row" class="check" hidden><input type="checkbox" id="live-hand"> I forward it myself, with my wallet. That costs me about two cents of gas</label>
-  <p class="small tight" id="mode">The first button moves our money into our own slot, on mainnet: you only start it, and two to four minutes later the ZEC is there. The second sends nothing. This page cannot move your money. For that, <a href="#run">run it on your computer</a>.</p>
+  <p class="small tight" id="mode">We send our money into our own slot. We pay gas unless you choose to forward. Allow two to four minutes. The second button checks a quote without sending anything. To use your own funds, <a href="#run">run it on your computer</a>.</p>
   <p class="small" id="live-shut"></p>
   <div id="live-out" class="card" hidden>
     <p class="label" id="live-head"></p>
@@ -51,7 +51,7 @@
   </div>
   <p class="msg err" id="live-msg" aria-live="polite"></p>
   <div id="try-out" class="card" aria-live="polite" hidden>
-    <p class="label">Checked just now on BNB Chain mainnet</p>
+    <p class="label">Check a quote on BNB Chain mainnet</p>
     <ol class="steps" id="try-list"></ol>
     <p class="small" id="try-end"></p>
   </div>
@@ -92,7 +92,8 @@
 
     <label for="backup">Backup BNB address (optional)</label>
     <input id="backup" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x...">
-    <p class="hint">The only way to get money out if the swap service disappears. Only this address can take money out of the slot any other way than the swap: as a BNB wallet (<code>rescue</code>), or as the key of a Zcash wallet that signs a message (<code>rescueSigned</code>). Use an address you control and keep, and a fresh one for each slot: it is public.</p>
+    <p class="hint"><strong>The backup can withdraw the entire balance at any time.</strong> Choose a fresh address you control. It is public. A BNB wallet can call <code>rescue</code>, or a Zcash wallet can sign a message for <code>rescueSigned</code>.</p>
+    <p class="hint">Did an example fill this form for you? Check the backup of any saved slot. If it belongs to us, make a new slot with your own backup before sharing it.</p>
     <p class="msg" id="backup-msg" aria-live="polite"></p>
     <button type="button" id="noir-backup-btn" class="ghost">Use my NoirWallet key as backup</button>
     <p class="msg" id="noir-backup-msg" aria-live="polite"></p>
@@ -104,7 +105,7 @@
     <div class="addr-row"><code id="slot-addr" class="addr"></code><button type="button" class="copy" data-copy="slot-addr">Copy</button></div>
     <p class="small" id="slot-state"></p>
     <table class="bal"><tbody id="slot-bal"></tbody></table>
-    <p class="small">Whatever USDT, USDC or BNB is sent here on BNB Chain (BEP-20), anybody can forward to this u1 address. This is a demonstration: we forward only our own slot, so do not pay into one unless you will forward it yourself.</p>
+    <p class="small">Whatever USDT, USDC or BNB is sent here on BNB Chain (BEP-20), anybody can forward to this u1 address. We forward only our own slot. Arrange a forwarder first. The backup can take the balance at any time.</p>
     <button type="button" id="fwd-btn">Forward now</button>
     <p class="small">Plays the forward step for real: reads the balance, asks 1Click for a real quote and lets the contract check it on BNB Chain in a call that changes nothing. An empty slot is simulated with 0.01 BNB.</p>
   </div>
@@ -186,7 +187,7 @@
   <h2>Why not just...</h2>
   <ul class="list">
     <li><strong>...a permanent address from 1Click itself?</strong> Those need a partner key, and the money <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/reusable-deposit-addresses" rel="noopener noreferrer">stays the coin that was sent</a>. The kind that converts starts at <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/fee-config" rel="noopener noreferrer">1,000 USD and gives no refunds</a>. A slot needs no account, has taken 1.83 USDT, gets refunds back and has a way out that only you hold.</li>
-    <li><strong>...a fresh BNB wallet, and a swap later?</strong> It needs BNB for gas, and where that came from is public. You come back and sign after every payment. A slot has no key that could move the money elsewhere, so anybody may do the forwarding for you.</li>
+    <li><strong>...a fresh BNB wallet, and a swap later?</strong> It needs BNB for gas, and where that came from is public. You come back and sign after every payment. A slot lets someone else pay gas and forward to your fixed address. Only your optional backup can move the balance elsewhere.</li>
     <li><strong>...CrossPay in Zodl, formerly Zashi?</strong> It pays others out of shielded ZEC, like our way back. Mailslot is for getting paid by people who have never heard of Zcash.</li>
   </ul>
   <p class="small" id="cost">What it costs: in our practice quotes of Dec 24, 25 USDT lost 0.24 to 0.47 USD, all fees counted. Of 2 USDT about 0.28 are lost, because most of the fee does not depend on the amount.</p>
