@@ -8,7 +8,7 @@ The site also goes the other way: "Pay someone on BNB Chain" spends shielded ZEC
 
 ![Three screens of our own NoirWallet on Dec 23: it pays 1.83 USDT to the slot, confirms the forward 12 minutes later, and shows 1.63 dollars in its shielded balance 2 minutes after that](site/steps.jpg)
 
-Our own NoirWallet, Dec 23, 2026, real money. The same run as a silent clip of 27 seconds: [site/clip.mp4](site/clip.mp4). Waiting is cut out. The whole film, with sound and the way back, 1:47: [nobosslab.com/mailslot/film.mp4](https://nobosslab.com/mailslot/film.mp4).
+Our own NoirWallet, Dec 23, 2026, real money. The same run as a silent clip of 27 seconds: [site/clip.mp4](site/clip.mp4). Waiting is cut out. The whole film, with sound and the way back, 1:54: [nobosslab.com/mailslot/film.mp4](https://nobosslab.com/mailslot/film.mp4).
 
 No operator, no admin key, no upgrade; the contract holds the money until it is forwarded, 1Click only for the minutes of the swap, or until its deadline when a swap fails. Entry for "Shielded Labs x NoirWallet: Bringing ZEC to BNB Chain", BNB Privacy Hackathon.
 
