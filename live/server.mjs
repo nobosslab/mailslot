@@ -21,8 +21,9 @@ const ORIGINS = (env.ORIGINS ?? 'https://nobosslab.com').split(',');
 export const FACTORY = '0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7';
 export const OURS = { ua: 'u17qjvajj92xxqpysr5z0prngalesetqe9mw8yc8zgphsxc3fulmemqqtndw337cuwdckuke8gtpwj6pz8lsrjymmywjvwtwvlguwkm2f850k5r77xjlm74vegmmv6mdasqgdmvcv0jx93u7mc4sngy04787z067f86h99sqhhyc4z7ztf', backup: '0x1342bb5C65DeC9585db87cc9571cc8b3E6dBb9D6', slot: '0x228Ad8306884C4fE019DcAb68827F283B8909672' };
 const AMOUNT = parseUnits('2', 18);
-// 12 a day and 40 in all, one at a time. Half of the 40 wait for the judges' link, so that nobody can use them all up.
-const LIMIT = { day: 12, total: 40, guestDay: 4, guestTotal: 20, guestGap: 30 * 60e3, lostUsd: 11.5, reverts: 5, slow: Number(env.SLOW ?? 20 * 60e3), pause: 10 * 60e3, hold: parseUnits('7', 18), hand: 100e3, gasPrice: BigInt(env.GAS_CAP ?? 1_000_000_000) };
+// 12 a day and 40 in all, one at a time, and 12 USD lost at most: nothing starts unless the worst end of one more payment (`next`)
+// still fits. That is about 27 payments at what they cost now. Guests get 15 of them, so that the judges' link always has some left.
+const LIMIT = { day: 12, total: 40, guestDay: 4, guestTotal: 15, guestGap: 30 * 60e3, lostUsd: 12, next: 2.1, reverts: 5, slow: Number(env.SLOW ?? 20 * 60e3), pause: 10 * 60e3, hold: parseUnits('7', 18), hand: 100e3, gasPrice: BigInt(env.GAS_CAP ?? 1_000_000_000) };
 const DAY = 86400e3; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); const TICK = Number(env.TICK ?? 3000);
 
 const quoteTuple = '(uint256 amount, uint256 amountOut, uint256 minAmountOut, uint256 refundFee, uint256 withdrawFee, uint256 slippageBps, uint256 timeEstimate, address depositAddress, string amountInFormatted, string amountInUsd, string amountOutFormatted, string amountOutUsd, string deadline, string timeWhenInactive, string timestamp, bytes32 r, bytes32 s)';
@@ -48,7 +49,15 @@ function save() {
 }
 const last = () => state.runs.at(-1);
 const active = () => (last() && !last().end ? last() : null);
-const lostUsd = () => state.runs.reduce((n, r) => n + (Number.isFinite(r.lost ?? 0) ? r.lost ?? 0 : 2), 0);
+// What a run cost besides the swap: gas of the forwards, gas of the payment, fees of refunds.
+const spent = (r) => (r.gas ?? 0) + (r.extra ?? 0);
+const REFUND = 0.05, OLD = 0.006; // USD: more than 1Click takes for a refund, and the payment's gas of a run from before it was counted
+/** Costs outside the runs, such as bringing the ZEC back: other.json, a list of { at, usd, why }. One that cannot be read closes the door. */
+function other() {
+  if (!existsSync(file('other.json'))) return 0;
+  try { return JSON.parse(readFileSync(file('other.json'), 'utf8')).reduce((n, o) => n + (o.usd >= 0 ? o.usd : LIMIT.lostUsd), 0); } catch { return LIMIT.lostUsd; }
+}
+const lostUsd = () => other() + state.runs.reduce((n, r) => n + (Number.isFinite(r.lost ?? 0) ? r.lost ?? 0 : 2) + (r.extra === undefined && r.pay.at ? OLD : 0), 0);
 const good = (r) => r.end?.status === 'SUCCESS';
 
 // ---------- may somebody start now? ----------
@@ -61,16 +70,19 @@ function look(fresh) {
   return (looking ??= (async () => {
     try {
       const [price, usdt, payerBnb, nonce, gasBnb, slot] = await Promise.all([chain.getGasPrice(), usdtOf(signed.payer), chain.getBalance({ address: signed.payer }), count(signed.payer), chain.getBalance({ address: gas.address }), usdtOf(OURS.slot)]);
-      purse = { at: Date.now(), price, usdt, payerBnb, nonce, gasBnb, slot }; await settle(); return purse;
+      purse = { at: Date.now(), price, usdt, payerBnb, nonce, gasBnb, slot }; return purse;
     } catch (e) { failed = Date.now(); throw e; } finally { looking = null; }
   })());
 }
-/** Payments put aside: has 1Click finished them meanwhile? Only asks, sends nothing. */
+/** Payments put aside: has 1Click finished them meanwhile? Only asks, sends nothing. Once a minute at most, and also while the door is
+ *  closed: money counted as lost may be what closes it. */
+let settled = 0;
 async function settle() {
+  if (Date.now() - settled < 60e3) return; settled = Date.now();
   for (const r of state.runs.filter((x) => x.end?.status === 'SLOW' && x.forwards.at(-1)?.sent).slice(-5)) {
     const s = await oneClick(`status?depositAddress=${r.forwards.at(-1).deposit}`).catch(() => null); const d = s?.swapDetails;
     if (s?.status === 'SUCCESS' && ZTX.test(d?.destinationChainTxHashes?.[0]?.hash)) { r.end = finished(r, d); save(); }
-    else if (s?.status === 'REFUNDED') { r.end.status = 'REFUNDED'; r.lost = (r.gas ?? 0) + 0.05; save(); }
+    else if (s?.status === 'REFUNDED') { r.end.status = 'REFUNDED'; r.extra = (r.extra ?? 0) + REFUND; r.lost = spent(r); save(); }
   }
 }
 function limits(judge) {
@@ -79,7 +91,7 @@ function limits(judge) {
   if (active()) return { why: 'busy' };
   const bad = state.runs.length - 1 - state.runs.findLastIndex(good); // after failures in a row it rests: 10 minutes, 30, 90, at most 6 hours
   const rest = bad ? last().end.at + Math.min(LIMIT.pause * 3 ** (bad - 1), 6 * 3600e3) : 0; if (rest > now) return { why: 'trouble', next: rest };
-  if (state.runs.length >= LIMIT.total || lostUsd() >= LIMIT.lostUsd) return { why: 'total' };
+  if (state.runs.length >= LIMIT.total || lostUsd() + LIMIT.next > LIMIT.lostUsd) return { why: 'total' };
   if (today.length >= LIMIT.day) return { why: 'day', next: today.at(-LIMIT.day).at + DAY };
   if (judge) return null;
   if (guests.length >= LIMIT.guestTotal) return { why: 'total' };
@@ -88,6 +100,7 @@ function limits(judge) {
   return null;
 }
 async function door(judge, fresh) {
+  await Promise.race([settle().catch(() => {}), sleep(3000)]); // a silent 1Click keeps nobody waiting
   const no = limits(judge); if (no) return no;
   const p = await look(fresh);
   if (p.price > BigInt(signed.gasPrice)) return { why: 'chain' }; // our signed payments offer less than the network wants now
@@ -160,14 +173,14 @@ async function forward(run) {
 async function finishForward(run, f) {
   const r = await mined(f.raw, gas.address, f.nonce, Math.min(LIMIT.slow / 4, 180e3));
   if (!r) { run.forwards.pop(); (run.dropped ??= []).push(f.hash); run.old = { nonce: f.nonce, price: f.price }; save(); return false; }
-  run.gas = (run.gas ?? 0) + Number(formatEther(r.gasUsed * r.effectiveGasPrice)) * 1000; run.gasNonce = f.nonce; run.lost = run.gas; // a BNB counted as 1,000 USD, more than it is worth
+  run.gas = (run.gas ?? 0) + Number(formatEther(r.gasUsed * r.effectiveGasPrice)) * 1000; run.gasNonce = f.nonce; run.lost = spent(run); // a BNB counted as 1,000 USD, more than it is worth
   if (r.status !== 'success') { run.forwards.pop(); (run.reverted ??= []).push(f.hash); save(); if (run.reverted.length >= LIMIT.reverts) throw Object.assign(new Error('the forward keeps failing on the chain'), { fatal: true }); return false; }
   f.at = await blockTime(r.blockNumber); f.sent = true; delete f.raw; save(); return true;
 }
 // 1Click's words go to every visitor and into the count of what is lost, so only plain numbers pass. An odd one counts as all lost.
 const ZTX = /^[0-9a-f]{64}$/; const num = (v) => (/^\d{1,9}(\.\d{1,24})?$/.test(String(v)) ? Number(v) : NaN);
 function finished(run, d) {
-  const lost = num(d.amountInUsd) - num(d.amountOutUsd); run.lost = (run.gas ?? 0) + (lost >= 0 && lost <= 2 ? lost : 2);
+  const lost = num(d.amountInUsd) - num(d.amountOutUsd); run.lost = spent(run) + (lost >= 0 && lost <= 2 ? lost : 2);
   const h = d.destinationChainTxHashes?.[0]?.hash; return { status: 'SUCCESS', at: Date.now(), zcash: ZTX.test(h) ? h : null, zec: num(d.amountOutFormatted) || null, usd: num(d.amountOutUsd) || null };
 }
 /** 1Click's word on the swap. It pays out, or gives the money back to the slot. */
@@ -181,14 +194,14 @@ async function arrival(run) {
       if (!ZTX.test(s.swapDetails?.destinationChainTxHashes?.[0]?.hash ?? '') && bare++ < 40) continue; // paid, but it has not said in which transaction
       run.end = finished(run, s.swapDetails ?? {}); return save();
     }
-    if (s.status === 'REFUNDED') { f.back = true; save(); return; } // forward() waits for the money and goes on until the time is up
+    if (s.status === 'REFUNDED') { f.back = true; run.extra = (run.extra ?? 0) + REFUND; run.lost = spent(run); save(); return; } // forward() waits for the money and goes on until the time is up
   }
 }
 async function work(run) {
   try {
     if (!run.pay.at) {
       const r = await mined(signed.raw[run.pay.nonce], signed.payer, run.pay.nonce, LIMIT.slow / 2); if (!r) throw new Error('the payment did not reach the chain');
-      if (r.status !== 'success') throw new Error('the payment into the slot failed'); run.pay.block = Number(r.blockNumber); run.pay.at = await blockTime(r.blockNumber); save();
+      if (r.status !== 'success') throw new Error('the payment into the slot failed'); run.pay.block = Number(r.blockNumber); run.pay.at = await blockTime(r.blockNumber); run.extra = Number(formatEther(r.gasUsed * r.effectiveGasPrice)) * 1000; run.lost = spent(run); save();
     }
     while (!run.end) { const f = run.forwards.at(-1); if (!f?.sent || f.back) await forward(run); await arrival(run); }
   } catch (e) {
@@ -196,7 +209,7 @@ async function work(run) {
     if (!run.end) { // else it did arrive, and only writing it down failed
       if (f && !f.sent) { run.forwards.pop(); (run.dropped ??= []).push(f.hash); run.old = undefined; }
       // At 1Click: counted as lost until settle() hears otherwise. Not forwarded: it lies in our slot, and the next payment takes it along.
-      run.end = { status: e.slow && f?.sent && !f.back ? 'SLOW' : 'STOPPED', at: Date.now() }; if (run.end.status === 'SLOW') run.lost = (run.gas ?? 0) + 2;
+      run.end = { status: e.slow && f?.sent && !f.back ? 'SLOW' : 'STOPPED', at: Date.now() }; if (run.end.status === 'SLOW') run.lost = spent(run) + 2;
     }
   }
   delete run.wait; delete run.old; ready = null; purse.at = 0; try { save(); } catch (e) { console.log(run.n, 'could not be written down', e.code); }

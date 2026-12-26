@@ -120,7 +120,7 @@ PLAYWRIGHT=/path/to/node_modules/playwright sh site/test.sh    # browser checks 
 
 ## Our server
 
-`live/server.mjs` is what the button talks to, `https://mailslot.nobosslab.com/run`. It asks 1Click for a quote, sends one payment that was signed beforehand on another machine (`live/sign.mjs`), forwards the slot and follows 1Click's status. The limits are in the server, not in the page: one payment at a time, 12 a day, 40 in all, half of them kept for the judges' link. It closes when the network's gas price, the balance or 1Click do not allow a payment.
+`live/server.mjs` is what the button talks to, `https://mailslot.nobosslab.com/run`. It asks 1Click for a quote, sends one payment that was signed beforehand on another machine (`live/sign.mjs`), forwards the slot and follows 1Click's status. The limits are in the server, not in the page: one payment at a time, 12 a day, 40 in all. Visitors can start 15 of them, so that some are left for the judges' link. None starts if the worst outcome could bring our total cost past 12 USD. It closes when the network's gas price, the balance or 1Click do not allow a payment.
 
 It holds a key with about a dollar of BNB for gas and those signed payments, nothing else. Every one of them pays 2 USDT into our slot, and the slot pays only 1Click deposits signed for our Zcash address. So whoever steals the server can burn the gas and hurry our own payments along. Anybody can also disturb the slot from outside for a few cents, by forwarding first or by adding dust: then the payment takes longer, and after 20 minutes it is put aside and the next one takes the money along.
 
