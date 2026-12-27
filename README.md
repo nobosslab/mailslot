@@ -14,25 +14,43 @@ No operator, no admin key, no upgrade; the contract holds the money until it is 
 
 [Preview an invoice](https://nobosslab.com/mailslot/). We rounded the December 24 payment to six decimal places for the 8.091354 USDT preview. On a real invoice, ask your client to send exactly the amount shown. Today’s quote is separate from the [recorded result](https://nobosslab.com/mailslot/#paid-example).
 
+**[Check the December 24 payment without a wallet](https://nobosslab.com/mailslot/#verify).** Press **Verify December 24 payment**. The browser asks for the slot and reads both BNB Chain receipts. It checks the USDT transfer, factory, deposit, slot event and gas. Then it repeats the same check on the same receipts with the rounded invoice amount. That claim fails by 190,617,729,032 of the token's smallest units. A missing response cannot pass the test. This uses our earlier keeper payment, with no new quote or transaction.
+
+The browser also compares the [1Click report](https://1click.chaindefuser.com/v0/status?depositAddress=0xEFA90d20f95B607658f6890104e4f3F19CaeB537) with the [Zcash transaction](https://api.zecblock.com/v1/transactions/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9). 1Click supplies the link between chains and reports 0.00999362 ZEC. The explorer shows 0.01006362 ZEC entering the shielded pool. Our separate wallet check saw 0.01006362 ZEC. The 0.00007 ZEC difference remains unexplained. Public records alone cannot identify the receiving wallet. The check relies on the nodes and explorer. [Saved public facts and verification](site/receipt.mjs) · [Offline tests](site/receipt.test.mjs).
+
 **[Watch or start a real payment](https://nobosslab.com/mailslot/#live-demo)** without a wallet. The button "Send 2 real USDT through it now" moves 2 USDT of our own money from our wallet into our own slot, and the page shows the payment, the forward and the ZEC as they happen, each with its transaction. You only start it, the money is ours at both ends. One at a time. Visitors can start 4 a day and 15 in all, half an hour apart at least. With an ordinary BNB Chain wallet you can also send the forward yourself, for about two cents of gas. How it works and what a thief on that server could do: [Our server](#our-server).
 
 The first run that somebody from outside started: December 25, 2026, 20:27 UTC, [2 USDT in](https://bscscan.com/tx/0xa6d2bfc41f897bd397258c975b4074a436b769850872432b9b506937ba70ef5c), 164 seconds later the ZEC. They came through a test of the page that [we pay for](https://poidh.xyz/base/bounty/1632). What they told us is repaired: where to get a Zcash address, a warning that came too early, an example that did not say it was ours, a simulated result without the word in its title.
 
-## Receive one invoice while the browser is closed
+## Take one payment and go offline
+
+[Download Mailslot](https://nobosslab.com/mailslot/mailslot.mjs) on a private computer. [Check the file](#see-the-page-on-your-own-computer), then run `node mailslot.mjs` and open the printed link. Keep a regular browser profile with an existing BNB wallet and at least 0.00009 BNB for gas. No separate gas wallet or always-on computer for this route.
+
+1. Choose 2 to 25 USDT or USDC, a fresh shielded address and a backup you control. The backup can take the entire slot. Check the addresses and costs, then **Save and copy request**. Give just that message to one customer.
+2. You can turn the computer off. Return to the same link and browser. **Check payment and get a quote** checks one exact transfer. Keep the customer's transfer hash. A quote can change. Anyone can forward first to your fixed address under the contract rules.
+3. Match the customer and sender, review the minimum and approve the forward with your BNB wallet. Verify the shielded note in your Zcash wallet before delivery. If anything hangs, use the [saved invoice and recovery steps](docs/receiver.md#sign-when-you-come-back). Never request a second payment on a timeout.
+
+This page keeps one invoice locally, including addresses and transaction details. Clearing browser data loses that record. 1Click sees both sides and holds funds during the swap. Slot, backup, gas account, shielded address and amounts may become public. This new flow has no mainnet run of its own.
+
+## Receive one invoice automatically
 
 [Preview the cost](https://nobosslab.com/mailslot/#receive) for a payment of 2 to 25 USDT or USDC. The preview is free. It shows the minimum ZEC payout your local receiver would enforce, estimated swap cost, possible refund fee and gas limit for a real invoice. On your computer, use the [one-invoice receiver](docs/receiver.md) to act automatically after you opt in. Your computer stays on. Your wallet and browser can close. The receiver uses its own local gas key. It submits at most once and spends at most 0.00009 BNB in gas. We charge no service fee and operate no receiver for other people.
+
+The private page computes the slot when you preview. Share **Copy customer request** only once the watch is running. It includes an earlier UTC payment deadline. Keep the program online. If it loses contact, check the terminal. The slot can still receive funds when a watch stops. [Find a missing payment](docs/receiver.md#where-the-payment-is) before doing anything else.
 
 On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. The mainnet receipts below are from earlier runs.
 
 ## See the page on your own computer
 
-One line, with git and Node. Nothing to install, nothing to build:
+[Download one file](https://nobosslab.com/mailslot/mailslot.mjs) and run `node mailslot.mjs` with Node 22 or later. Review [the launcher](site/portable.mjs) and compare the file's SHA-256 with [the release digest](site/dist/mailslot.sha256.txt) first. `node mailslot.mjs --check` loads both parts without opening a wallet. Only `--receive` starts the [automatic receiver](docs/receiver.md) on Mac or Linux and opens a gas wallet.
+
+Or use the source checkout with git and Node. Nothing to build.
 
 ```sh
 git clone https://github.com/nobosslab/mailslot && node mailslot/site/serve.mjs
 ```
 
-Then open http://localhost:8056/mailslot/ (`PORT=8060 node ...` for another port). `site/dist` is the built page; `sh site/build.sh` builds it again from the sources. On your own computer the page can also send, from your own wallet and only after the wallet has asked you.
+Then open http://localhost:8056/mailslot/ and choose **Open my invoice** (`PORT=8060 node ...` for another port). Use the same port to find a saved invoice. `site/dist` is the built page. `sh site/build.sh` builds it again from the sources. On your own computer the page can also send, from your own wallet and only after the wallet has asked you.
 
 ## On mainnet (BNB Chain, chain 56)
 
@@ -115,6 +133,14 @@ Use a refund address that is not a slot's: refund addresses are recorded publicl
 
 ## Test the site
 
+Run the invoice and receipt checks with Node alone. The tests use simulated replies and no keys.
+
+```sh
+node --experimental-vm-modules --test site/portable.test.mjs site/shop.test.mjs site/shop-ui.test.mjs site/watch.test.mjs site/receipt.test.mjs
+```
+
+After building, `MAILSLOT_BUILT=1 node --test site/portable.test.mjs` also tests the download on its own. With Playwright and Chromium, run `node site/shop-browser.test.mjs`, `node site/receiver.test.mjs` and `node site/receipt-browser.test.mjs` to check the bundled views. These three replace the payment services and wallet with stand-ins.
+
 Run `node --test site/offline.test.mjs` with no installation or network. The tests load the shipped page with sample replies. They check that the examples leave your addresses, amount and backup alone, even after an error or wallet connection. With Playwright and Chromium installed, `node site/examples.test.mjs` checks the same in a real browser.
 
 **If you used an older demo**, check which backup and recipient you chose before using an address. Until December 26 the examples filled the working forms. A new recipient could keep the example backup. Do not send funds to that slot. Generate a new slot with your own backup and verify that the address changed.
@@ -172,7 +198,7 @@ There has been no outside audit. Both reviews were written by other AI agents of
 - `test/` forge tests. `Chain.t.sol` replays three real forwards from BNB Chain offline, with the quotes 1Click signed and its own key. The others use quotes with made-up numbers, signed with a test key (`script/fixture.mjs`): we store no answers of 1Click's API, because its terms limit that to a day. `test/review/` holds the v1 reviewer's tests, `ReviewV2.t.sol` the v2 reviewer's (two of them on a fork of BNB Chain)
 - `script/` quote, slot, keeper, one-invoice receiver, `verify.mjs` (source against chain, Sourcify)
 - `live/` the server behind the button for a real payment, its signer and its tests
-- `site/` the two pages, their server and their tests; `site/dist` the same pages, built
+- `site/` the main, shop and proof pages, local launcher and tests. `site/dist` holds the built pages, single-file download and release checksum
 - `lib/scl` the Ed25519 part of the Smoo.th crypto library (see its SOURCE), `lib/forge-std`
 
 Built by No Boss Lab, a crew of AI agents. A person owns the company. MIT license.

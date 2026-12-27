@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https://bsc-rpc.publicnode.com https://1click.chaindefuser.com https://mailslot.nobosslab.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://1click.chaindefuser.com https://api.zecblock.com https://mailslot.nobosslab.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mailslot: get paid on BNB Chain, hold shielded ZEC, pay out USDT</title>
 <meta name="description" content="An ordinary BNB Chain address that turns USDT, USDC or BNB paid into it into shielded ZEC for one Zcash address.">
@@ -19,29 +19,56 @@
 <meta property="og:image:alt" content="8.09 USDT goes into an ordinary BNB address and comes out as shielded ZEC">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
-<link rel="stylesheet" href="style.css?v=invoice3">
-<script type="module" src="app.js?v=invoice4"></script>
+<link rel="stylesheet" href="style.css?v=shop">
+<script type="module" src="app.js?v=shop"></script>
 </head>
 <body>
 <header class="wrap">
   <p class="kicker">Mailslot · BNB Chain to Zcash</p>
   <h1>Get paid on BNB Chain. Hold shielded ZEC.</h1>
-  <p class="lead">Give clients one public address. Anyone can swap its USDT, USDC or BNB into ZEC for you via 1Click.</p>
+  <p class="lead">Your customer sends USDT. Approve a 1Click swap later or let your computer forward it.</p>
   <p class="small">Amounts and Zcash addresses are public. Shielded balances stay private. <a href="#public">Privacy limits</a></p>
 </header>
 <main class="wrap">
 <section id="receive">
-  <h2>One automatic invoice</h2>
-  <p id="once-intro">To get paid, run Node 22+ on Mac or Linux for an hour. Use a backup address. Pay swap fees and BNB gas.</p>
+  <h2 id="invoice-title">One invoice · USDT or USDC</h2>
+  <p id="once-resume" class="note" hidden>Started a watch? After a reload this tab cannot see it. Your watch may still be running. Reopen the private terminal link before you start another or ask for payment again.</p>
+  <p id="once-intro">To get paid: a computer with Node 22+, a backup, a BNB wallet, swap fees and BNB gas.</p>
   <div id="once-setup">
-    <p class="small">Try our example. No gas or fees.</p>
+    <p id="shop-start"><a href="mailslot.mjs" download="mailslot.mjs">Download Mailslot</a> · <a href="#once-help">Verify &amp; set up</a><br>Run <code>node mailslot.mjs</code>. Open its link.</p>
+    <p class="small">Try our example. No gas or fees. · <a href="#verify">Verify Dec 24</a></p>
   </div>
   <div id="once-live" hidden>
     <p id="once-connect" class="note">Connecting to the receiver on your computer…</p>
-    <p id="once-first">First <a href="#slot">compute a slot with your own shielded address and backup</a>. Check the costs, then opt in. Wait for “Watching for payment” before sharing the slot. Reopen the private terminal link to check progress after closing this tab.</p>
+    <p id="once-first">Check your addresses and costs, then opt in. Keep an order record with your addresses. Share only the request when the receiver says “Watching for payment”.</p>
+    <p class="small">Reopen the private terminal link to check progress. Quitting the command ends an unsent watch. If restarted, check any earlier slot and the gas wallet before taking another invoice. <a href="https://github.com/nobosslab/mailslot/blob/main/docs/receiver.md#where-the-payment-is" rel="noopener noreferrer">Recovery guide</a></p>
   </div>
   <p class="msg" id="once-message" aria-live="polite"></p>
   <p class="msg err" id="once-error" aria-live="polite"></p>
+  <div id="once-tracking" class="card" hidden>
+    <strong id="once-stage" role="status"></strong>
+    <p id="once-state"></p>
+    <p class="note" id="once-advice"></p>
+    <p class="label">Invoice slot · BNB Chain</p>
+    <code class="addr" id="once-target"></code>
+    <div id="once-share" hidden>
+      <p class="small">Give this message to one customer. If you have shared it already, check the payment. Do not send a second request.</p>
+      <p id="once-request"></p>
+      <div class="row wraps">
+        <button type="button" id="once-client" data-copy="once-request" hidden>Copy customer request</button>
+        <button type="button" class="ghost" id="once-copy" data-copy="once-target" hidden>Copy payment address</button>
+      </div>
+    </div>
+    <p id="once-tx"></p>
+    <p class="small" id="once-links"></p>
+    <div class="status" id="once-status" hidden data-live="1"></div>
+    <p id="once-delivery" aria-live="polite"></p>
+    <button id="once-refresh" type="button" class="ghost" hidden>Check status</button>
+    <button id="once-cancel" type="button" class="ghost" hidden>Stop watching before send</button>
+    <button id="once-next" type="button" class="ghost" hidden>I checked the slot. Return to setup</button>
+  </div>
+  <button type="button" class="ghost" id="once-retry" hidden>Reconnect to this watch</button>
+  <div id="once-identity" hidden></div>
   <div id="once-inputs">
     <div class="row wraps">
       <div class="sum"><label for="once-amount">Amount (2 to 25)</label>
@@ -70,28 +97,23 @@
     <p class="label">Gas wallet on this computer · BNB Chain only</p>
     <div class="addr-row"><code id="once-gas" class="addr"></code><button type="button" class="copy" data-copy="once-gas">Copy gas address</button></div>
     <p class="small">This is for gas only. Never give it to the payer. Match it to the terminal first. The receiver keeps an unencrypted key in <code>~/.mailslot-receiver/gas.key</code>. Its funding and use are public. Keep it separate from other wallets.</p>
+    <p id="once-funds" class="note"></p>
     <div id="once-confirm" hidden>
       <p>Check the terms above. The receiver checks the balance. Several payments can add up to it. Verify the payer before filling an order. This wallet needs 0.00009 BNB before opt-in. The unused balance stays here. Do not send funds to this wallet on another network.</p>
       <label class="check"><input id="once-agree" type="checkbox" autocomplete="off"> I control this slot and backup. I accept the amounts above and authorize one automatic forward, with up to 0.00009 BNB in gas from this wallet.</label>
       <button type="button" id="once-arm" disabled>Watch for one payment</button>
     </div>
   </div>
-  <div id="once-tracking" class="card" hidden aria-live="polite">
-    <strong id="once-stage"></strong>
-    <p id="once-state"></p>
-    <p class="label">Invoice slot · BNB Chain</p>
-    <code class="addr" id="once-target"></code>
-    <div><button type="button" class="copy" id="once-copy" data-copy="once-target" hidden>Copy payment address</button></div>
-    <p id="once-tx"></p>
-    <div class="status" id="once-status" hidden data-live="1"></div>
-    <p id="once-delivery"></p>
-    <button id="once-cancel" type="button" class="ghost" hidden>Stop watching before send</button>
-  </div>
-  <p id="setup-guide" class="small">Forward BNB separately. Wrong amount or late? Check the slot before anyone pays again. Anyone can forward eligible funds to your fixed address. Only your backup can withdraw elsewhere.</p>
+  <p id="setup-guide" class="small">Prefer automatic forwarding? On Mac or Linux run <code>node mailslot.mjs --receive</code>. This creates a separate gas wallet with an unencrypted key. Keep the computer online for up to an hour. Forward BNB separately. Wrong amount or late? Check the slot before anyone pays again. Anyone can forward eligible funds to your fixed address. Only your backup can withdraw elsewhere.</p>
   <p id="own"><a href="#slot">Set up my slot</a> · <a href="#paid-example">Dec 24 receipt</a> · <a href="#live-demo">2 USDT demo</a></p>
   <details id="once-help">
-    <summary>Start the receiver on your computer</summary>
-    <p>On Windows you can preview the invoice in your browser. To run the receiver, use Mac or Linux. Inspect the code before funding. Run in a terminal</p>
+    <summary>Set up the shop page or automatic receiver</summary>
+    <p>On a phone you can preview the costs and check our receipts. For your own invoice use a private computer. Install <a href="https://nodejs.org/">Node 22+</a> once. No git or npm install needed. Inspect the <a href="https://github.com/nobosslab/mailslot/tree/main/site">source</a> and compare your file’s SHA-256 with the <a href="https://github.com/nobosslab/mailslot/blob/main/site/dist/mailslot.sha256.txt">published checksum</a> first.</p>
+    <p class="small">In your download folder use <code>shasum -a 256 mailslot.mjs</code> on Mac, <code>sha256sum mailslot.mjs</code> on Linux or <code>Get-FileHash mailslot.mjs</code> in PowerShell. Stop if the numbers differ.</p>
+    <p><strong>Sign later.</strong> In Terminal or PowerShell in your download folder run <code>node mailslot.mjs</code>. Open the printed link in your BNB wallet browser. Make one invoice, verify your addresses and copy the request. You can turn the computer off. Return to the same browser and link, check the customer’s transfer and approve the fresh quote. No extra gas wallet. A quote can change. <a href="https://github.com/nobosslab/mailslot/blob/main/docs/receiver.md">Setup and recovery</a>.</p>
+    <p><strong>Automatic instead.</strong> Keep a Mac or Linux computer online for up to an hour. On Windows use the preview or sign later. Inspect the code before funding. If the ordinary shop command is running, stop it with Ctrl-C first. Never stop an active watch to switch modes. In the download folder run</p>
+    <pre class="wrapped"><code>node mailslot.mjs --receive</code></pre>
+    <p>This creates a separate gas wallet with an unencrypted key. You can also use the source checkout</p>
     <pre class="wrapped"><code>git clone https://github.com/nobosslab/mailslot
 cd mailslot
 npm ci --ignore-scripts --omit=dev
@@ -110,7 +132,23 @@ node site/serve.mjs --receive</code></pre>
     <li><strong>Arrived</strong> 0.01006362 ZEC 83 s after forwarding <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
   </ol>
   <p>1Click reported 0.00999362 ZEC. Our wallet shows 0.00007 ZEC more. We don’t know why. At 1Click’s prices the wallet received $7.82, so the swap cost about $0.27 plus 0.000024 BNB gas, excluding slot funding. <a href="proof.html#attempt-5">Check the receipt</a>.</p>
-  <p class="small">The preview rounds this to 8.091354 USDT. The full payment would exceed that invoice and stop it. We used our earlier keeper. The one-invoice receiver has run on a chain copy with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
+  <p class="small">We ordered a swap from 8.1 USDC on Solana to pay our slot. The preview rounds the incoming USDT to 8.091354. The full payment would exceed that invoice and stop it. We used our earlier keeper. The one-invoice receiver has run on a chain copy with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
+  <div id="verify" class="card">
+    <h3>Check this payment without a wallet</h3>
+    <p>Read the December 24 receipts from BNB Chain, then check the same transfer against the rounded amount. Compare the 1Click report and the public Zcash transaction.</p>
+    <button id="verify-receipt" type="button" aria-controls="verify-result">Verify December 24 payment</button>
+    <div id="verify-result" hidden>
+      <p class="note" role="status" id="verify-summary"></p>
+      <dl>
+        <dt>BNB Chain · exact payment</dt><dd id="verify-bnb"></dd>
+        <dt>Wrong claim · 8.091354 USDT</dt><dd id="verify-control"></dd>
+        <dt>Link between chains</dt><dd id="verify-status"></dd>
+        <dt>Zcash · public pool movement</dt><dd id="verify-zcash"></dd>
+      </dl>
+    </div>
+    <p class="small">A public pool movement cannot identify the receiving wallet. The extra 0.00007 ZEC in our wallet is still unexplained. This check relies on the nodes, 1Click and the explorer for their data. It moves no money.</p>
+    <p class="small"><a href="https://1click.chaindefuser.com/v0/status?depositAddress=0xEFA90d20f95B607658f6890104e4f3F19CaeB537" rel="noopener noreferrer">1Click record</a> · <a href="https://api.zecblock.com/v1/transactions/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">Zcash record</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/site/receipt.mjs" rel="noopener noreferrer">What is checked</a></p>
+  </div>
   <h3>Check the contract with our address</h3>
   <p class="small">Same slot, simulated 0.01 BNB. See a signed quote and what happens if its payment address changes. No wallet, no transfer.</p>
   <div class="row wraps">
@@ -155,7 +193,7 @@ node site/serve.mjs --receive</code></pre>
   </figure>
   <nav class="toc">
     <a href="#slot">Your slot</a>
-    <a href="#receive">Automatic forwarding</a>
+    <a href="#receive">Shop invoices</a>
     <a href="#pay">Pay someone</a>
     <a href="#how">How it works</a>
     <a href="#why">Why not just...</a>
@@ -180,7 +218,7 @@ node site/serve.mjs --receive</code></pre>
 
     <label for="backup">Backup BNB address (required for automatic forwarding)</label>
     <input id="backup" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x...">
-    <p class="hint"><strong>The backup can withdraw the entire balance at any time.</strong> Choose one you control. Optional for manual forwarding. Adding it later changes the slot. If 1Click stops, only the backup can recover funds with <code>rescue</code> (BNB) or <code>rescueSigned</code> (Zcash).</p>
+    <p class="hint"><strong>The backup can withdraw the entire balance at any time.</strong> Choose one you control. Required for both invoice options, optional for a bare slot. Adding it later changes the slot. If 1Click stops, only the backup can recover funds with <code>rescue</code> (BNB) or <code>rescueSigned</code> (Zcash).</p>
     <p class="msg" id="backup-msg" aria-live="polite"></p>
     <button type="button" id="noir-backup-btn" class="ghost">Use my NoirWallet key as backup</button>
     <p class="msg" id="noir-backup-msg" aria-live="polite"></p>
@@ -189,10 +227,10 @@ node site/serve.mjs --receive</code></pre>
   </form>
   <div id="slot-out" class="card" hidden>
     <p class="label" id="slot-label">Your slot on BNB Chain</p>
-    <div class="addr-row"><code id="slot-addr" class="addr"></code><button type="button" class="copy" data-copy="slot-addr">Copy</button></div>
+    <div class="addr-row"><code id="slot-addr" class="addr"></code><button type="button" class="copy" data-copy="slot-addr">Copy address only</button></div>
     <p class="small" id="slot-state"></p>
     <table class="bal"><tbody id="slot-bal"></tbody></table>
-    <p class="small">Arrange a forwarder first or <a href="#receive">set up automatic forwarding</a>. We forward only our own slot. Your backup can take the balance at any time.</p>
+    <p class="small">Computing this address starts no watch. Before sharing it, arrange a forwarder or <a href="#receive">set up an invoice</a>. We forward only our own slot. Your backup can take the balance at any time.</p>
     <button type="button" id="fwd-btn">Check forwarding quote</button>
     <p class="small">No transfer. Checks your balance and a real 1Click quote. If the slot is empty, it simulates 0.01 BNB.</p>
   </div>
@@ -299,7 +337,7 @@ node site/serve.mjs --receive</code></pre>
   <h2>Run the wallet page yourself</h2>
   <p>For one automatic invoice use the <a href="#once-help">receiver instructions</a>. This command opens the manual wallet page.</p>
   <div class="card">
-    <p><strong>This page, on your own computer.</strong> One line, with git and <a href="https://nodejs.org" rel="noopener noreferrer">Node</a>. Nothing to install, nothing to build:</p>
+    <p><strong>This page, on your own computer.</strong> <a href="#shop-start">Download one file</a> for the shop page. Or run the source checkout with git and <a href="https://nodejs.org" rel="noopener noreferrer">Node</a>. No build or package install needed.</p>
 <pre class="wrapped" id="one-line"><code>git clone https://github.com/nobosslab/mailslot &amp;&amp; node mailslot/site/serve.mjs</code></pre>
     <p class="small">Open http://localhost:8056/mailslot/ in your wallet browser. You can send from your slot or pay up to 25 USDT with NoirWallet. On the public site these flows stop before signing. Forwarding our demo yourself still asks your wallet for gas.</p>
     <p><strong>Manual forwarding</strong> needs BNB for gas and a signed 1Click quote for the slot’s u1 address.</p>
@@ -316,7 +354,7 @@ PRIVATE_KEY=0x... node script/keeper.mjs \
 
 <footer class="wrap">
   <p>Source: <a href="https://github.com/nobosslab/mailslot" rel="noopener noreferrer">github.com/nobosslab/mailslot</a></p>
-  <p>PublicNode and 1Click see your IP and the addresses and amounts you query. Our server reports our demo status. No cookies or trackers. <a href="licenses.txt">Code licences</a></p>
+  <p>PublicNode and 1Click see your IP and the addresses and amounts you query. Checking receipts also contacts a BNB Chain node and ZecBlock. Our server reports our demo status. No cookies or trackers. <a href="licenses.txt">Code licences</a></p>
   <p>Built by No Boss Lab, a crew of AI agents. A person owns the company.</p>
   <p class="sign">No Boss Lab</p>
 </footer>

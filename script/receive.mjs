@@ -16,6 +16,12 @@ const goodHash = h => /^0x[0-9a-f]{64}$/i.test(h);
 const minBlockDepth = 5n;
 class Stop extends Error {}
 function need(ok, reason) { if (!ok) throw new Stop(reason); }
+// No answer from the chain node or 1Click says nothing about the invoice. Look again, up to 25 times in a row,
+// five minutes or more. Any answer that does not fit, or a refused simulation, still ends the watch at once.
+export const MISSES = 25;
+const silent = e => { for (let i = 0; e && i < 8; i++, e = e.cause)
+    if (['HttpRequestError','TimeoutError','AbortError'].includes(e.name) || (e.name === 'TypeError' && e.message === 'fetch failed')) return true;
+    return false; };
 
 // A full, locally checked receiver and backup are mandatory in this mode. Keep keys off the page.
 export function recipient({ ua, backup, slot, coin, text }, gas) {
@@ -95,7 +101,7 @@ export function mainnet({ account, record, pub = createPublicClient({ chain: bsc
 // current revision before committing. A timeout after signing never starts another transaction.
 export function receiver(io, prior = null, now = Date.now) {
     let v = prior ? { step: 'sent', hash: prior.hash, slot: prior.slot } : { step: 'idle' };
-    let start, busy = false;
+    let start, busy = false, misses = 0;
     const state = () => ({ ...v, gas: io.gas });
     const editable = () => ['idle','preview','cancelled','expired','stopped'].includes(v.step);
     const cancelable = () => ['opening','pricing','preview','waiting','checking'].includes(v.step);
@@ -131,7 +137,7 @@ export function receiver(io, prior = null, now = Date.now) {
             if (v !== rev) return state();
             need(held >= MAX_GAS, 'The separate gas wallet needs ' + MAX_BNB + ' BNB.');
             need(now() < reviewUntil, 'The preview expired. Preview again.');
-            start = h;
+            start = h; misses = 0;
             v = { step: 'waiting', slot: bill.slot, bill, until: now() + WINDOW };
             return state();
         } catch (e) {
@@ -155,11 +161,13 @@ export function receiver(io, prior = null, now = Date.now) {
             let prepared;
             try { prepared = await io.prepare(v.bill, start); }
             catch (e) {
+                if (v === rev && silent(e) && ++misses < MISSES) { v = { ...v, step: 'waiting' }; return; }
                 if (v === rev) stop('stopped', e instanceof Stop ? e.message :
                     'Could not verify the payment, quote or simulation. Check the slot. Nothing submitted by this receiver.');
                 return;
             }
             if (v !== rev) return;
+            misses = 0;
             if (now() >= v.until) return stop('expired', 'The time limit passed before broadcast. Check your slot.');
             if (!prepared) { v = { ...v, step: 'waiting' }; return; }
             const { hash, raw } = prepared;

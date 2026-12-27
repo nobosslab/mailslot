@@ -5,13 +5,13 @@ import { readFileSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
-import { decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, keccak256, parseAbiItem, parseTransaction,
+import { HttpRequestError, TimeoutError, decodeFunctionData, encodeAbiParameters, encodeEventTopics, getAddress, keccak256, parseAbiItem, parseTransaction,
     recoverTransactionAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { FACTORY, ZERO, OURS, forwardAbi } from '../site/addresses.mjs';
 import { GAS, PRICE, MAX_GAS, MAX_BNB, REVIEW, WINDOW, terms, invoice, accept } from '../site/invoice.mjs';
 import { localFiles, endpoint } from './local-receiver.mjs';
-import { mainnet, recipient, receiver } from './receive.mjs';
+import { MISSES, mainnet, recipient, receiver } from './receive.mjs';
 import { TOKEN } from './quote.mjs';
 
 const address = hex => getAddress('0x' + hex.repeat(40));
@@ -142,6 +142,24 @@ test('refuse a bad journal, invalid local hash or unsuccessful simulation', asyn
         assert.equal(r.state().step,'stopped');
         assert.equal(r.attempts.length,0);
     }
+});
+test('a short outage of the node or 1Click does not end the watch, a long one does', async () => {
+    const lost = [Object.assign(Error('call failed'), { name:'ContractFunctionExecutionError', cause:new TimeoutError({ body:{}, url:'x' }) }),
+        new HttpRequestError({ url:'x', status:503 }), new TypeError('fetch failed'), new DOMException('late','TimeoutError')];
+    let n = 0;
+    const r = rig({ prepare: async () => { if (n < lost.length) throw lost[n++]; return ready; } });
+    await r.armNow();
+    for (const _ of lost) { await r.tick(); assert.equal(r.state().step,'waiting'); }
+    assert.equal(r.attempts.length,0);
+    await r.tick();
+    assert.equal(r.state().step,'sent');
+    const gone = rig({ prepare: async () => { throw lost[1]; } });
+    await gone.armNow();
+    for (let i = 1; i < MISSES; i++) await gone.tick();
+    assert.equal(gone.state().step,'waiting');
+    await gone.tick();
+    assert.equal(gone.state().step,'stopped');
+    assert.equal(gone.attempts.length,0);
 });
 test('uncertain broadcast, restart and failed receipt do not send again', async () => {
     let tries = 0;

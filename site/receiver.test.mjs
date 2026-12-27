@@ -1,20 +1,19 @@
 // Playwright. All payments, RPCs and 1Click responses are simulated. No live balance, key or transfer.
 // Use CHROME=/path/to/chrome and PLAYWRIGHT=/path/to/playwright for nonstandard installations.
 import { strict as assert } from 'node:assert';
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync, mkdtempSync, rmSync, mkdirSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { keccak256 } from 'viem';
 import { receiver } from '../script/receive.mjs';
+import { endpoint } from '../script/local-receiver.mjs';
+import { handler } from './loopback.mjs';
 import { MAX_GAS } from './invoice.mjs';
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright');
-const home = mkdtempSync(join(tmpdir(),'receiver-web-'));
 const root = fileURLToPath(new URL('../',import.meta.url));
 const shots = process.env.SHOTS || join(root,'site/shots');
 mkdirSync(shots,{ recursive:true });
@@ -32,24 +31,17 @@ const w = receiver({ gas, empty: async () => 1n, gasBalance: async () => MAX_GAS
   record: x => { record = x; }, send: async bytes => { assert.equal(bytes,raw); writes++; return hash; },
   check: async () => ({ step:'forwarded', cost:'0.000058', deposit, coin:'USDT', paid:'10', minZatoshi:'1209810' }) });
 const errors = [], dry = [], actions = [], external = [];
-const next = createServer().listen(0,'127.0.0.1');
-await once(next,'listening');
-const port = next.address().port;
-next.close();
-await once(next,'close');
-const proc = spawn(process.execPath,['site/serve.mjs','--receive'],{ cwd:root,env:{ HOME:home, PORT:String(port), PATH:process.env.PATH } });
 const browser = await chromium.launch({ executablePath:process.env.CHROME || undefined });
-let url, auth, output = '';
-proc.stderr.on('data',d => process.stderr.write(d));
+// Exercise the real private endpoint and loopback headers with the simulated receiver above.
+// Calling start() would create a gas key even in a temporary home.
+const server = createServer().listen(0,'127.0.0.1');
+await once(server,'listening');
+const port = server.address().port;
+const api = endpoint('http://127.0.0.1:'+port,w);
+server.on('request',handler({port,once:api,read:name=>readFileSync(join(root,'site/dist',name))}));
+const url = new URL(api.url);
+const auth = 'Bearer '+url.hash.slice(6);
 async function start() {
-  const match = () => output.match(/http:\/\/127\.0\.0\.1:\d+\/mailslot\/#once=[0-9a-f]{64}/)?.[0];
-  const address = await new Promise((resolve,reject) => {
-    const timeout = setTimeout(() => reject(Error('Local receiver did not start')),10000);
-    proc.on('exit',() => { clearTimeout(timeout); reject(Error('Local receiver closed')); });
-    proc.stdout.on('data',d => { output += d.toString(); if (match()) { clearTimeout(timeout); resolve(match()); } });
-  });
-  url = new URL(address);
-  auth = 'Bearer ' + url.hash.slice(6);
   const a = await fetch(url.origin + '/mailslot/receiver',{ method:'POST', headers:{ 'content-type':'application/json',
     origin:url.origin, authorization:auth },body:JSON.stringify({ action:'state' }) });
   assert.equal((await a.json()).step,'idle');
@@ -64,10 +56,9 @@ async function tab(local, width, outcome = 'SUCCESS') {
     if (u.origin === url.origin && u.pathname === '/mailslot/receiver') {
       assert.ok(local);
       assert.equal(req.headers().authorization,auth);
-      const { action,data } = req.postDataJSON();
+      const { action } = req.postDataJSON();
       actions.push(action);
-      try { return await reply(await w[action](data)); }
-      catch (e) { return r.fulfill({ status:409,json:{ error:e.message } }); }
+      return r.continue();
     }
     if (u.origin === url.origin && req.method() === 'GET') return r.continue();
     if (u.origin === new URL(publicBase).origin && req.method() === 'GET') {
@@ -88,7 +79,8 @@ async function tab(local, width, outcome = 'SUCCESS') {
       }
     }
     if (u.hostname === '1click.chaindefuser.com') {
-      if (u.pathname.endsWith('/status')) return reply({ status:outcome, swapDetails:{} });
+      if (u.pathname.endsWith('/status')) return reply({ status:outcome, quoteResponse:{quote:{depositAddress:deposit}},
+        swapDetails:{amountOut:'1234500',originChainTxHashes:[{hash}],destinationChainTxHashes:[{hash:'a'.repeat(64)}]} });
       const q = req.postDataJSON();
       assert.equal(q.dry,true);
       dry.push(q);
@@ -154,23 +146,24 @@ try {
   assert.deepEqual(actions,[]);
   console.log('PASS public site dry quotes only, both widths, invalid amount and sample');
   const pg = await tab(true,390);
-  await pg.waitForSelector('#once-local');
+  await pg.waitForSelector('#once-identity');
   assert.equal(await pg.inputValue('#once-amount'), '10');
   assert.equal(new URL(pg.url()).hash,'#receive');
-  assert.equal(await pg.innerText('#once-gas'),gas);
+  assert.ok(await pg.isHidden('#once-local'));
+  assert.ok(await pg.isHidden('#slot-btn'));
+  assert.ok(await pg.isHidden('#slot-out'));
+  assert.ok(await pg.isVisible('#once-identity #slot-form'));
   assert.equal(await pg.isVisible('#once-sample'),false);
   await pg.fill('#ua',ua);
-  await pg.click('#slot-btn');
-  await pg.waitForSelector('#slot-out');
   await pg.click('#once-preview');
   assert.match(await pg.innerText('#once-error'), /backup/);
   await pg.fill('#backup',backup);
-  await pg.click('#slot-btn');
-  await pg.waitForSelector('#slot-out');
-  assert.equal(await pg.innerText('#slot-addr'),slot);
   const preview = async () => {
     await pg.click('#once-preview');
     await pg.waitForSelector('#once-confirm');
+    assert.ok((await pg.innerText('#once-table')).includes(slot));
+    assert.equal(await pg.innerText('#once-gas'),gas);
+    assert.ok(await pg.isHidden('[data-copy="slot-addr"]'));
     assert.equal(await pg.isDisabled('#once-arm'),true);
     await pg.check('#once-agree');
   };
@@ -184,8 +177,14 @@ try {
   await pg.waitForSelector('#once-tracking');
   assert.match(await pg.innerText('#once-stage'), /Watching/);
   await pg.click('#once-cancel');
-  await pg.waitForSelector('#once-inputs');
+  await pg.waitForSelector('#once-next');
   assert.equal(w.state().step,'cancelled');
+  assert.equal(await pg.innerText('#once-target'),slot);
+  assert.ok(await pg.isHidden('#once-copy'));
+  assert.ok(await pg.isHidden('#once-client'));
+  await picture(pg,'cancelled-phone');
+  await pg.click('#once-next');
+  await pg.waitForSelector('#once-inputs');
   await preview();
   await pg.click('#once-arm');
   await pg.waitForSelector('#once-tracking');
@@ -194,12 +193,24 @@ try {
   assert.equal(await pg.getAttribute('#once-copy','data-copy'),'once-target');
   assert.equal(await pg.innerText('#once-target'),slot);
   await pg.context().grantPermissions(['clipboard-write','clipboard-read'], { origin:url.origin });
+  await pg.click('#once-client');
+  await pg.waitForFunction(()=>document.getElementById('once-client').textContent==='Copied');
+  const request = await pg.evaluate(()=>navigator.clipboard.readText());
+  for (const word of [slot,'10 USDT','BNB Smart Chain','network 56','UTC']) assert.ok(request.includes(word),word);
+  for (const word of [gas,backup,ua,'#once=','http']) assert.ok(!request.includes(word),word);
+  assert.equal(request.match(/0x/g).length,1);
   await pg.click('#once-copy');
   await pg.waitForFunction(() => document.getElementById('once-copy').textContent === 'Copied');
   assert.equal(await pg.evaluate(() => navigator.clipboard.readText()),slot);
   console.log('PASS the waiting screen copies only the invoice slot');
   await pg.waitForFunction(() => document.getElementById('once-copy').textContent === 'Copy payment address');
   await picture(pg,'waiting-phone');
+  await pg.reload();
+  await pg.waitForSelector('#once-resume');
+  assert.ok(await pg.isHidden('#once-tracking'));
+  assert.ok(await pg.isHidden('#once-local'));
+  assert.equal(w.state().step,'waiting');
+  await picture(pg,'reload-phone');
   await pg.close();
   console.log('PASS local preview, backup required, opt-in invalidation, arm, cancel and arm again');
   await w.tick(); assert.equal(writes,0);
@@ -210,7 +221,7 @@ try {
   for (const [status,text] of [['SUCCESS',/shielded note/],['REFUNDED',/refund in your slot/],['FAILED',/contact 1Click/]]) {
     const next = await tab(true,status === 'SUCCESS' ? 1280 : 360,status);
     await next.waitForSelector('#once-status');
-    await next.waitForFunction(() => document.getElementById('once-delivery').textContent.length > 0);
+    await next.waitForFunction(() => !document.getElementById('once-refresh').disabled);
     assert.match(await next.innerText('#once-delivery'),text);
     assert.equal(await next.isVisible('#once-copy'),false);
     assert.equal(await next.isVisible('#once-local'),false);
@@ -229,7 +240,6 @@ try {
   assert.deepEqual(external,[]);
   console.log('PASS closed browser, simulated payment and gas, reopen for success, refund and failure');
 } finally {
-  proc.kill();
   await browser.close();
-  rmSync(home,{ recursive:true, force:true });
+  server.close();
 }

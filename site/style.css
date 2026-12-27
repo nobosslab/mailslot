@@ -149,3 +149,60 @@ body:not(:has(#slot-out:not([hidden]))) #once-sample:not([hidden]) + #once-previ
   #once-terms th, #once-terms td { padding-block: 5px; }
   #receive .sum { flex: 1 1 110px; }
 }
+
+/* The single-invoice page on the shop's computer. */
+.shop [hidden] { display: none; }
+.shop .wrap { max-width: 680px; }
+.shop .note { margin: 0 0 16px; overflow-wrap: anywhere; }
+.shop .problem { color: var(--err); border-color: var(--err); }
+.shop .sum { flex: 1 1 140px; min-width: 0; }
+.shop .row { align-items: flex-end; }
+.shop input, .shop textarea, .shop select { font-size: 16px; }
+.shop select { padding: 10px 12px; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); }
+.shop #request { font: 16px/1.5 system-ui, sans-serif; word-break: normal; overflow-wrap: anywhere; }
+.shop #spare { margin-bottom: 4px; }
+.shop #use-noir { margin: 0; }
+.shop button { min-height: 44px; }
+.shop h3 { margin-top: 20px; }
+.shop section { padding: 18px 0; }
+.shop .kv { table-layout: fixed; }
+.shop summary { margin: 16px 0 6px; cursor: pointer; color: var(--link); }
+.shop :focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+.shop .journey { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(4,1fr); gap: 5px; }
+.shop .journey li { font-size: 14px; padding-top: 6px; border-top: 4px solid var(--line); color: var(--mute); }
+.shop .journey [aria-current] { border-color: var(--accent); color: var(--fg); font-weight: 700; }
+#shop-start a:first-child { font-weight: 700; }
+#shop-start code { font-size: inherit; }
+@media (max-width: 520px) {
+  .shop button { width: 100%; padding-inline: 8px; }
+  .shop .kv th { width: 33%; }
+  .shop .journey li { font-size: 13px; }
+  .shop #request { min-height: 15em; }
+  #receive #shop-start { font-size: 15px; }
+}
+/* The private link leads to one job. Do not offer the general Copy or Send controls here. */
+body.automatic main > :not(#receive):not(#public), body.automatic #once-help,
+body.automatic #own, body.automatic #setup-guide { display: none; }
+body.automatic #once-identity label { margin-top: 16px; }
+body.automatic #once-identity :is(input,textarea) { font-size: 16px; }
+body.automatic #once-identity { margin: 14px 0 24px; }
+#once-tracking, #once-status, #once-request { overflow-wrap: anywhere; }
+#once-request { white-space: pre-wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+#once-tracking button { min-height: 44px; }
+#once-funds:empty { display: none; }
+#verify { scroll-margin-block: 16px; }
+#verify h3 { margin-top: 0; }
+#verify-receipt { min-height: 46px; margin: 4px 0 8px; max-width: 100%; }
+#verify-receipt:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+#verify-result { overflow-wrap: anywhere; }
+#verify-result dt { font-weight: 650; margin-top: 12px; }
+#verify-result dd { margin: 2px 0; }
+#verify-result [data-outcome="match"] { color: var(--ok); }
+#verify-result [data-outcome="mismatch"] { color: var(--err); }
+#verify-result [data-outcome="rejected"], #verify-result [data-outcome="unavailable"] { color: var(--warn); }
+#verify-summary[data-outcome="match"] { border-color: var(--ok); }
+#once-terms, #once-tracking, #once-error { scroll-margin-block: 12px; }
+@media (max-width: 520px) {
+  #once-tracking button { width: 100%; padding-inline: 8px; }
+  #once-identity button { max-width: 100%; }
+}

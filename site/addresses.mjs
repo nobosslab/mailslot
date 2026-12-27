@@ -1,13 +1,9 @@
 import { encodeAbiParameters, getContractAddress, concatHex, toHex, isAddress, getAddress } from 'viem';
 import { blake2b } from '@noble/hashes/blake2';
 
-const FACTORY = '0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7'; // v2, Dec 22. v1 was 0xb78c046421307cb799e809eaa98ef7708bb801d1
-const IMPLEMENTATION = '0x0678bcd89Fe14537CCC18648B70a780AfC5499D7'; // what every slot is a clone of, MailslotFactory.implementation()
-const ZERO = '0x0000000000000000000000000000000000000000';
+import { FACTORY, ZERO, OURS } from './records.mjs';
 
-// The slot of the first screen (attempts 4 and 5). The address and the backup are public: they are in the call data of
-// 0xd80dcad7f7fbd567a5d32bcb8553074c9f3a4a5eeb1a08d85b658225456e5b96, and the USDT of 0x39a51f0f... went to this slot.
-const OURS = { ua: 'u17qjvajj92xxqpysr5z0prngalesetqe9mw8yc8zgphsxc3fulmemqqtndw337cuwdckuke8gtpwj6pz8lsrjymmywjvwtwvlguwkm2f850k5r77xjlm74vegmmv6mdasqgdmvcv0jx93u7mc4sngy04787z067f86h99sqhhyc4z7ztf', backup: '0x1342bb5C65DeC9585db87cc9571cc8b3E6dBb9D6', slot: '0x228Ad8306884C4fE019DcAb68827F283B8909672' };
+const IMPLEMENTATION = '0x0678bcd89Fe14537CCC18648B70a780AfC5499D7'; // what every slot is a clone of, MailslotFactory.implementation()
 
 const factoryAbi = [{ type: 'function', name: 'slotOf', stateMutability: 'view', inputs: [{ name: 'zcashAddress', type: 'string' }, { name: 'backup', type: 'address' }], outputs: [{ name: '', type: 'address' }] }];
 const quoteFields = [['amount', 'uint256'], ['amountOut', 'uint256'], ['minAmountOut', 'uint256'], ['refundFee', 'uint256'], ['withdrawFee', 'uint256'], ['slippageBps', 'uint256'], ['timeEstimate', 'uint256'], ['depositAddress', 'address'], ['amountInFormatted', 'string'], ['amountInUsd', 'string'], ['amountOutFormatted', 'string'], ['amountOutUsd', 'string'], ['deadline', 'string'], ['timeWhenInactive', 'string'], ['timestamp', 'string'], ['r', 'bytes32'], ['s', 'bytes32']];
