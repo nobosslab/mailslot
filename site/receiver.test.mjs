@@ -117,6 +117,8 @@ try {
   await start();
   for (const width of [360,1280]) {
     const pg = await tab(false,width);
+    assert.match(await pg.innerText('#once-setup'), /Try our example.*No gas or fees/);
+    assert.match(await pg.innerText('#once-intro'), /To get paid.*swap fees and BNB gas/);
     await pg.click('#once-sample');
     await pg.waitForSelector('#once-terms');
     assert.match(await pg.innerText('#once-table'), /8\.091354 USDT/);
@@ -133,7 +135,7 @@ try {
     assert.equal(await pg.innerText('#once-due'), '8.091354 USDT');
     assert.match(await pg.innerText('#once-play'), /Two transfers/);
     assert.match(await pg.innerText('#once-play'), /earlier payment deadline with time zone/);
-    assert.match(await pg.innerText('#once-table'), /Only your receiver enforces this/);
+    assert.match(await pg.innerText('#once-table'), /Receiver minimum[\s\S]*Only the receiver on your computer enforces this.*lower rate/);
     assert.match(await pg.innerText('#paid-example'), /keeper script/);
     assert.match(await pg.innerText('#paid-example'), /8\.091354190617729032 USDT/);
     assert.match(await pg.innerText('#compare'), /rounded.*six decimal places/);

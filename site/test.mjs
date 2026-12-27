@@ -1,6 +1,6 @@
 // Serves site/dist on a random localhost port and opens both pages in headless Chromium.
 // index.html: the invoice preview, the two separate receipt paths, the clip, the slot, the dry quote, the NoirWallet buttons
-// (missing, and with a stand-in provider in the shape of NoirWallet's), "Forward now" and "Pay someone", each in
+// (missing, and with a stand-in provider in the shape of NoirWallet's), "Check forwarding quote" and "Pay someone", each in
 // public mode (served as http://mailslot.test, mapped to 127.0.0.1) and in local mode with a stand-in wallet that records
 // what it is asked and answers with a fake hash. proof.html: the live statuses and the source line. Last, site/serve.mjs, as a
 // stranger starts it.
@@ -237,7 +237,7 @@ try {
   const fwdAbi = parseAbi(['function openAndForward(string zcashAddress, address backup, address token, (uint256 amount, uint256 amountOut, uint256 minAmountOut, uint256 refundFee, uint256 withdrawFee, uint256 slippageBps, uint256 timeEstimate, address depositAddress, string amountInFormatted, string amountInUsd, string amountOutFormatted, string amountOutUsd, string deadline, string timeWhenInactive, string timestamp, bytes32 r, bytes32 s) q) returns (address)']);
   // ---------- a real payment, started by the visitor ----------
   if (part(2)) for (const width of [390, 1280]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 }); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
+    const page = await browser.newPage({ timezoneId: 'Asia/Shanghai', viewport: { width, height: 900 }, deviceScaleFactor: 2 }); const errs = []; page.on('pageerror', (e) => errs.push(e.message));
     const text = (id) => page.textContent(id); const at = Date.now(); const base = { n: 4, at, pay: { hash: TX('d') }, forwards: [] };
     const f = { hash: TX('e'), deposit: '0xEFA90d20f95B607658f6890104e4f3F19CaeB537', at: at + 9e3, own: true, sent: true };
     door.posts = []; door.says = () => ({ open: true, last: lastRun });
@@ -252,6 +252,7 @@ try {
     await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
     ok(`${width}px live: a double press asks once, with the word of the link, and touches nothing else`, await page.isHidden('#try-out') && door.posts.length === 1 && door.posts[0].for === 'word' && door.posts[0].hand === false, JSON.stringify(door.posts));
     ok(`${width}px live: started by you, waiting for the chain`, /Payment 4, started by you/.test(await text('#live-head')) && /BNB Chain is taking the payment/.test(await text('#live-now')) && (await page.$$('#live-list li.wait')).length === 3, await text('#live-now'));
+    ok(`${width}px live: progress updates without another click`, await page.isDisabled('#live-btn') && /updates automatically/.test(await text('#live-btn')) && / UTC$/.test(await text('#live-head')));
     const till = (re) => page.waitForFunction((x) => new RegExp(x).test(document.getElementById('live-now').textContent), re.source, { timeout: 8000 }).then(() => true, () => false);
     step = { ...base, pay: { hash: TX('d'), at: at + 3e3 }, wait: 'price' }; ok(`${width}px live: a quote that is too expensive is explained`, await till(/refused 1Click's quote: too expensive/));
     step = { ...step, wait: '1click' }; ok(`${width}px live: a dead 1Click is explained`, await till(/1Click does not answer\. The money waits/));
@@ -264,6 +265,8 @@ try {
     ok(`${width}px live: three links, 1Click asked by the page itself, the next time is named`, links.join() === [`https://bscscan.com/tx/${TX('d')}`, `https://bscscan.com/tx/${TX('e')}`, `https://cipherscan.app/tx/${'f'.repeat(64)}`].join() && /SUCCESS/.test(await text('#live-status')) && /Check availability again at/.test(await text('#live-shut')) && (await text('#live-btn')) === 'Show the last real payment', (await text('#live-status')).slice(0, 90));
     await page.locator('#live-out').screenshot({ path: `${shots}${width}-live-2.png` });
     ok(`${width}px live: no sideways scroll, no script errors`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && !errs.length, errs.join(' | '));
+    await page.reload({ waitUntil: 'networkidle' }); await page.click('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
+    ok(`${width}px live: a refreshed receipt is neutral, in UTC, and starts no second payment`, /^Payment 4 · .* UTC$/.test(await text('#live-head')) && / UTC/.test(await text('#live-shut')) && door.posts.length === 1);
     // A server that lies: nothing of it becomes a link or a tag.
     door.says = () => ({ open: false, why: 'x', last: { n: '<b>9</b>', at, pay: { hash: 'javascript:alert(1)', at }, forwards: [{ hash: '" onclick="x', deposit: 'x', at, own: true }], end: { status: 'SUCCESS', at, zcash: '../../evil', zec: '<img src=x>', usd: 'x' } } });
     await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
@@ -297,7 +300,7 @@ try {
     ok('live, own wallet: it says who forwarded', /by your wallet, 20 s later/.test(await page.textContent('#live-list')), await page.textContent('#live-list')); await page.close(); door.says = () => ({ open: true, last: lastRun });
   }
 
-  // ---------- Forward now ----------
+  // ---------- Check forwarding quote ----------
   const SEL = toFunctionSelector(fwdAbi[0]);
   const ACCOUNT = '0x1111111111111111111111111111111111111111';
   const FAKE_HASH = keccak256(toHex('mailslot test, never sent'));
@@ -341,8 +344,9 @@ try {
     await pg.click('#fwd-btn'); await waitFwd(pg);
     const t = await fwdText(pg); await answered(qs);
     const lastQ = qs[qs.length - 1]; const dep = lastQ?.answer?.quote?.depositAddress; const again = /Asked again/.test(t) ? qs.length > 1 : qs.length === 1;
+    ok('public: the quote button promises no transfer, including after it resets', (await pg.innerText('#fwd-btn')) === 'Check forwarding quote' && /No transfer/.test(await pg.innerText('#slot-out')));
     ok('public: the result says in its title that it is simulated', /^Simulated/.test(await pg.textContent('#fwd-label')), await pg.textContent('#fwd-label'));
-    ok('public: Forward now on the empty slot simulates 0.01 BNB and the contract accepts', /Simulated as if it held 0\.01 BNB/.test(t) && /The contract accepts this quote/.test(t) && /block [\d,]{9,}/.test(t) && dep && t.includes(dep) && /ZEC/.test(t), t.slice(0, 400) || await pg.textContent('#fwd-err'));
+    ok('public: Check forwarding quote on the empty slot simulates 0.01 BNB and the contract accepts', /Simulated as if it held 0\.01 BNB/.test(t) && /The contract accepts this quote/.test(t) && /block [\d,]{9,}/.test(t) && dep && t.includes(dep) && /ZEC/.test(t), t.slice(0, 400) || await pg.textContent('#fwd-err'));
     ok('public: a real quote asked like script/quote.mjs (dry false, 2 percent, 20 minutes, refunds to the slot)', again && qs.every((x) => quoteLike(x) && x.originAsset === 'nep141:bnb.omdep.near' && x.amount === parseEther('0.01').toString() && !x.connectedWallets), `${qs.length} asked, ${JSON.stringify(lastQ ?? {}).slice(0, 200)}`);
     const c = cs[cs.length - 1]; const d = c && decodeFunctionData({ abi: fwdAbi, data: c[0].data });
     ok('public: eth_call of openAndForward at a block number, with the slot\'s BNB balance overridden', cs.length === qs.length && /^0x[0-9a-f]+$/.test(c[1]) && c[2]?.[expected]?.balance === TENTH && d.args[0] === ua && d.args[1] === backup && d.args[2] === '0x0000000000000000000000000000000000000000' && d.args[3].depositAddress === dep, JSON.stringify(c?.slice(1) ?? []));
@@ -377,7 +381,7 @@ try {
     await pg.waitForSelector('#slot-out:not([hidden])', { timeout: 15000 });
     await pg.click('#fwd-btn'); await waitFwd(pg);
     const t = await fwdText(pg);
-    ok('local: Forward now on 0.01 BNB is accepted and offers "Send with my wallet"', /Slot holds 0\.01 BNB/.test(t) && /The contract accepts this quote/.test(t) && !!(await pg.$('#send-btn')) && (await pg.evaluate(() => window.__eth.length)) === 0, t.slice(0, 300) || await pg.textContent('#fwd-err'));
+    ok('local: Check forwarding quote on 0.01 BNB is accepted and offers "Send with my wallet"', /Slot holds 0\.01 BNB/.test(t) && /The contract accepts this quote/.test(t) && !!(await pg.$('#send-btn')) && (await pg.evaluate(() => window.__eth.length)) === 0, t.slice(0, 300) || await pg.textContent('#fwd-err'));
     await pg.click('#send-btn');
     await pg.waitForFunction(() => /Sent:|Not sent|declined/.test(document.getElementById('send-msg')?.textContent), null, { timeout: 70000 }).catch(() => {});
     const asked = await pg.evaluate(() => window.__eth.filter((x) => x.method !== 'eth_getTransactionReceipt'));

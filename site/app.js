@@ -1,7 +1,7 @@
 // Mailslot demo pages: index.html (try it, slot, quotes, pay someone) and proof.html (every attempt). Reads: eth_call to
 // BNB Chain, quotes and status from 1Click, and on proof.html whether the source is verified on Sourcify.
 // NoirWallet is asked through the provider it puts into the page: its addresses, and a public key for the backup.
-// "Forward now" plays the forward step for real (a real 1Click quote, openAndForward checked by the contract in an
+// "Check forwarding quote" simulates the forward (a real 1Click quote, openAndForward checked by the contract in an
 // eth_call), "Pay someone" gets a practice quote and shows the request the wallet would get. Both stop before the
 // signature. Only when the page runs on the visitor's own computer (localhost) does it offer to send the visitor's money,
 // from their own wallet: "Send with my wallet" (EIP-1193) and "Pay with NoirWallet" (zcash_sendTransaction).
@@ -233,6 +233,13 @@ function toQuote(a) {
   return { amount: BigInt(q.amountIn), amountOut: BigInt(q.amountOut), minAmountOut: BigInt(q.minAmountOut), refundFee: BigInt(q.refundFee), withdrawFee: BigInt(q.withdrawFee), slippageBps: BigInt(a.quoteRequest.slippageTolerance), timeEstimate: BigInt(q.timeEstimate), depositAddress: q.depositAddress, amountInFormatted: q.amountInFormatted, amountInUsd: q.amountInUsd, amountOutFormatted: q.amountOutFormatted, amountOutUsd: q.amountOutUsd, deadline: q.deadline, timeWhenInactive: q.timeWhenInactive, timestamp: a.timestamp, r: sig.slice(0, 66), s: `0x${sig.slice(66)}` };
 }
 
+// Display only. Signed quotes and their deadlines keep the exact timestamps supplied by 1Click.
+function utcTime(t) {
+  if (typeof t !== 'string' && !Number.isFinite(t)) return 'time unavailable';
+  const d = new Date(t);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : 'time unavailable';
+}
+
 // ---------- dry quote ----------
 const usd = (v) => `${Number(v).toFixed(2)} USD`;
 async function dryQuote() {
@@ -264,7 +271,7 @@ async function dryQuote() {
       ['Estimated time', `${q.timeEstimate} seconds, about ${Math.max(1, Math.round(q.timeEstimate / 60))} minutes`],
       ['Contract value check', `${valueOk ? 'passes' : 'fails'}: ${usd(outUsd)} out plus the signed payout fee ${usd(feeUsd)}, the floor is ${usd(floor)} (98.5 percent of what is paid in)`],
       ['Refund goes to', s.slot],
-      ['Asked at', `${j.timestamp} (dry, no deposit address)`],
+      ['Asked at', `${utcTime(j.timestamp)} (dry, no deposit address)`],
     ];
     $('quote-kv').replaceChildren(...rows.map(([k, v]) => el('tr', {}, el('th', {}, k), el('td', k === 'Refund goes to' ? { class: 'addr' } : {}, v))));
     $('quote-out').hidden = false;
@@ -289,7 +296,7 @@ async function liveStatus(box) {
     const s = await r.json();
     const d = s.swapDetails || {};
     const badge = el('span', { class: `badge ${String(s.status).toLowerCase()}` }, s.status);
-    const lines = [el('p', {}, 'Live status from 1Click: ', badge, ` updated ${String(s.updatedAt || '').replace('T', ' ').replace(/\.\d+Z$/, ' UTC')}`)];
+    const lines = [el('p', {}, 'Live status from 1Click: ', badge, s.updatedAt ? ` updated ${utcTime(s.updatedAt)}` : '')];
     if (d.depositedAmountFormatted) lines.push(el('p', {}, `Deposited: ${plain(d.depositedAmountFormatted)} ${coin}`));
     if (d.amountOutFormatted) lines.push(el('p', {}, `Paid out: ${d.amountOutFormatted} ${out} (${usd(d.amountOutUsd)})`));
     if (d.refundedAmountFormatted && d.refundedAmountFormatted !== '0') lines.push(el('p', {}, `Refunded: ${plain(d.refundedAmountFormatted)} ${coin}, reason ${d.refundReason || 'not given'}`));
@@ -326,7 +333,7 @@ async function ourSlot() {
   }
 }
 
-// ---------- forward now ----------
+// ---------- forwarding quote ----------
 // Which coin to forward: the one the slot holds, the largest by 1Click's prices if it holds several.
 async function pickCoin(h) {
   const held = ['USDT', 'USDC', 'BNB'].filter((t) => h[t] > 0n);
@@ -372,10 +379,10 @@ async function askUntilFair(s, coin, amount, opts, { connectedWallets, onRefused
 const askedAgain = (n) => (n ? [['Asked again', `The contract refused ${n === 1 ? 'the quote' : `${n} quotes`} before this one: a little too expensive (BadPrice). 1Click's price drifts, so the page asked for another.`]] : []);
 const blockNo = (b) => Number(BigInt(b)).toLocaleString('en-US');
 function showForward(s, coin, amount, simulated, q, sim, extra = []) {
-  $('fwd-label').textContent = simulated ? 'Simulated, because the slot is empty: what forwarding 0.01 BNB would do' : 'Forward now';
+  $('fwd-label').textContent = simulated ? 'Simulated, because the slot is empty: what forwarding 0.01 BNB would do' : 'Forwarding quote · nothing sent';
   const rows = [
     ['Slot holds', simulated ? 'Nothing. Simulated as if it held 0.01 BNB (a state override in the call, nothing real).' : `${amt(amount)} ${coin}`],
-    ['Real quote', `${q.amountInFormatted} ${coin} (${usd(q.amountInUsd)}) for ${q.amountOutFormatted} ZEC (${usd(q.amountOutUsd)}), signed by 1Click at ${q.timestamp}`],
+    ['Real quote', `${q.amountInFormatted} ${coin} (${usd(q.amountInUsd)}) for ${q.amountOutFormatted} ZEC (${usd(q.amountOutUsd)}), signed by 1Click at ${utcTime(q.timestamp)}`],
     ['Would send', `${amt(amount)} ${coin} to the 1Click deposit address ${q.depositAddress}`],
     ['Receiver gets', `${q.amountOutFormatted} ZEC, shielded, to ${short(s.ua)}`],
     ['Checked at', `BNB Chain block ${blockNo(sim.block)}`],
@@ -403,7 +410,7 @@ async function forwardNow() {
       next.append(el('p', { class: 'small' }, 'It stops here. This page sends nothing, so nobody uses a service of ours. 1Click made the deposit address for this quote; it stays unused and expires. To send it for real, run the page on your own computer (the command under "Run it yourself"):'),
         el('pre', { class: 'wrapped' }, el('code', {}, RUN_IT)));
     } else if (simulated || !sim.ok) {
-      next.append(el('p', { class: 'small' }, simulated ? 'The slot is empty, so there is nothing to send yet. Pay USDT, USDC or BNB into it, then press Forward now again.' : 'Nothing to send: the contract refuses this quote.'));
+      next.append(el('p', { class: 'small' }, simulated ? 'The slot is empty, so there is nothing to send yet. Pay USDT, USDC or BNB into it, then check the forwarding quote again.' : 'Nothing to send: the contract refuses this quote.'));
     } else {
       next.append(el('p', { class: 'small' }, 'This page runs on your own computer, so it can send the forward from your own wallet. Use it for your own slot only. It asks a fresh quote that names your account, checks it again from your account with the real balance, then asks your wallet to send.'),
         el('button', { type: 'button', id: 'send-btn' }, 'Send with my wallet'),
@@ -412,9 +419,9 @@ async function forwardNow() {
       $('send-btn').addEventListener('click', () => sendWithWallet(s, coin, amount));
     }
   } catch (e) {
-    if (run === slotRun) showMsg('fwd-err', `Forward now stopped: ${e.message}`, 'err');
+    if (run === slotRun) showMsg('fwd-err', `Quote check stopped: ${e.message}`, 'err');
   } finally {
-    btn.disabled = false; btn.textContent = 'Forward now';
+    btn.disabled = false; btn.textContent = 'Check forwarding quote';
   }
 }
 
@@ -426,7 +433,6 @@ const HASH = /^0x[0-9a-f]{64}$/;
 let offeredGas = false;
 let live = null; let mine = 0; let watch = false; let liveAt = 0; let turn = ''; // turn: what the visitor's own wallet is doing
 const isTime = (t) => Number.isFinite(t) && t > 0; const secs = (ms) => Math.max(0, Math.round(ms / 1000));
-const clock = (t) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 async function askServer(body) {
   const r = await fetch(body ? LIVE : `${LIVE}${FOR ? `?for=${encodeURIComponent(FOR)}` : ''}`, { ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, for: FOR }) } : {}), cache: 'no-store', signal: AbortSignal.timeout(15000) });
   const v = await r.json(); if (!isTime(v.now)) throw new Error('no answer'); live = v; liveAt = Date.now(); return v;
@@ -438,14 +444,16 @@ function showButton() {
     $('live-shut').textContent = 'Our payment demo is unavailable. Reload to check again. The invoice preview works separately.';
     return;
   }
-  b.disabled = false; b.textContent = v.run ? 'Watch the payment that is on its way' : v.open ? 'Send 2 real USDT through it now' : 'Show the last real payment';
+  b.disabled = !!v.run && watch;
+  b.textContent = v.run ? (watch ? 'In progress · updates automatically' : 'Show payment progress')
+    : v.open ? 'Send 2 real USDT through it now' : 'Show the last real payment';
   $('live-hand-row').hidden = !(v.open && !v.run && window.ethereum?.request);
-  $('live-shut').textContent = v.open || v.run ? '' : `${SHUT[v.why] || 'New payments are paused right now.'}${isTime(v.next) ? ` Check availability again at ${clock(v.next)}.` : ''}`;
+  $('live-shut').textContent = v.open || v.run ? '' : `${SHUT[v.why] || 'New payments are paused right now.'}${isTime(v.next) ? ` Check availability again at ${utcTime(v.next)}.` : ''}`;
 }
 function showRun() {
   const r = live?.run ?? (mine && live?.last?.n !== mine ? null : live?.last); $('live-out').hidden = !watch || !r; if (!watch || !r) return;
-  const now = live.now + Date.now() - liveAt; const f = (r.forwards || []).at(-1); const end = r.end; const own = r.n === mine;
-  $('live-head').textContent = `Payment ${Number(r.n)}, ${own ? 'started by you' : 'started by another visitor'}${end ? `, ${new Date(r.at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}`;
+  const now = live.now + Date.now() - liveAt; const f = (r.forwards || []).at(-1); const end = r.end; const own = mine > 0 && r.n === mine;
+  $('live-head').textContent = `Payment ${Number(r.n)}${own ? ', started by you' : ''} · ${utcTime(r.at)}`;
   const tx = (h) => (HASH.test(h) ? link(`https://bscscan.com/tx/${h}`, short(h)) : '');
   const step = (done, name, text, x) => el('li', done ? {} : { class: 'wait' }, el('strong', {}, name), ` ${done ? text : ''}`, done ? x : '');
   const paid = isTime(r.pay?.at); const sent = f && isTime(f.at); const out = end?.status === 'SUCCESS';
@@ -469,6 +477,7 @@ async function followLive() {
     break;
   }
   watch = false;
+  if (live.run) showButton(); // Polling stopped. Let the visitor ask for progress again.
 }
 async function startLive() {
   const b = $('live-btn'); if (watch) return;
@@ -785,11 +794,11 @@ async function sendWithWallet(s, coin, amount) {
     btn.textContent = 'Reading the slot...';
     const h = await holdings(s.slot);
     if (!showing()) return;
-    if (h[coin] !== amount) throw new Error(`the ${coin} balance changed. Press Forward now for a new check`);
+    if (h[coin] !== amount) throw new Error(`the ${coin} balance changed. Check the forwarding quote again`);
     btn.textContent = 'Asking 1Click...';
     const { q, sim, refused } = await askUntilFair(s, coin, h[coin], { from: account }, { connectedWallets: [account.toLowerCase()], onRefused: () => { btn.textContent = 'Too expensive, asking again...'; } });
     if (!showing()) return;
-    if (q.amount !== amount) throw new Error('the quoted amount changed. Press Forward now for a new check');
+    if (q.amount !== amount) throw new Error('the quoted amount changed. Check the forwarding quote again');
     showForward(s, coin, h[coin], false, q, sim, [['From', account], ...askedAgain(refused)]);
     if (!sim.ok) throw new Error(`the contract refuses this quote${sim.name ? ` (${sim.name})` : ''}, nothing was sent`);
     await requireBsc(eth);

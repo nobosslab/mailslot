@@ -240,6 +240,81 @@ test('a late connection to a gas wallet cannot forward a previous form', async (
   assert.ok(!asked.includes('eth_sendTransaction'));
 });
 
+test('demo progress and receipt survive a refresh without attributing the payment or asking twice', async () => {
+  const at = Date.parse('2026-12-27T23:55:35Z'), run = { n: 8, at, pay: { at }, forwards: [] };
+  let posts = 0, current = { open: true };
+  const writes = [];
+  const opts = { host: 'judge.invalid', timer() {}, storage: { getItem() { return null; }, setItem(k) { writes.push(k); } },
+    live(body) {
+      if (!body) return current;
+      posts++;
+      current = { run };
+      return { ...current, started: true };
+    } };
+  const first = page(opts);
+  await setImmediate();
+  await first.fire('live-btn');
+  assert.equal(first.el('live-head').textContent, 'Payment 8, started by you · 2026-12-27 23:55:35 UTC');
+  assert.equal(first.el('live-btn').disabled, true);
+  assert.match(first.el('live-btn').textContent, /updates automatically/);
+
+  const again = page(opts);
+  await setImmediate();
+  assert.equal(again.el('live-btn').textContent, 'Show payment progress');
+  await again.fire('live-btn');
+  assert.equal(again.el('live-btn').disabled, true);
+  assert.equal(again.el('live-head').textContent, 'Payment 8 · 2026-12-27 23:55:35 UTC');
+
+  const done = { ...run, end: { at: at + 100000, status: 'SUCCESS', zec: '0.002', usd: 1.7 },
+    forwards: [{ at: at + 2000, deposit: demo, own: true }] };
+  current = { last: done, why: 'gap', next: at + 1800000 };
+  const last = page({ ...opts, status: { status: 'SUCCESS', updatedAt: '2026-12-27T23:57:15Z' } });
+  await setImmediate();
+  await last.fire('live-btn');
+  assert.equal(last.el('live-btn').disabled, false);
+  assert.equal(last.el('live-head').textContent, 'Payment 8 · 2026-12-27 23:55:35 UTC');
+  assert.match(last.el('live-shut').textContent, /2026-12-28 00:25:35 UTC/);
+  assert.match(last.el('live-status').textContent, /2026-12-27 23:57:15 UTC/);
+  assert.equal(posts, 1);
+  assert.deepEqual(writes, []);
+});
+
+test('if status polling stops a visitor can check progress again without starting another payment', async () => {
+  const queue = [];
+  let offline = false, posts = 0;
+  const { fire, el } = page({ host: 'judge.invalid', timer(f) { queue.push(f); }, live(body) {
+    if (body) posts++;
+    if (offline) throw Error('unreachable');
+    return { run: { n: 3, at: Date.now() } };
+  } });
+  await setImmediate();
+  await fire('live-btn');
+  offline = true;
+  for (let i = 0; i < 45 && queue.length; i++) { queue.shift()(); await setImmediate(); }
+  assert.match(el('live-now').textContent, /does not answer/);
+  assert.equal(el('live-btn').disabled, false);
+  assert.equal(el('live-btn').textContent, 'Show payment progress');
+  offline = false;
+  await fire('live-btn');
+  assert.equal(el('live-btn').disabled, true);
+  assert.equal(posts, 0);
+});
+
+test('checking a funded slot just previews the quote, with no transfer or wallet request', async () => {
+  const { el, fire, type, wallet } = page({ host: 'judge.invalid', balance: '0x1', simulate: () => reply({ result: word(noBackup) }) });
+  await type('ua', ua);
+  await fire('slot-form', 'submit');
+  assert.equal(el('fwd-btn').textContent, 'Check forwarding quote');
+  await fire('fwd-btn');
+  assert.equal(el('fwd-btn').textContent, 'Check forwarding quote');
+  assert.equal(el('fwd-label').textContent, 'Forwarding quote · nothing sent');
+  assert.match(el('fwd-kv').textContent, /2026-12-22 20:16:29 UTC/);
+  assert.ok(!el('send-btn'));
+  await fire('quote-form', 'submit');
+  assert.match(el('quote-kv').textContent, /2026-12-22 20:16:29 UTC/);
+  assert.deepEqual(wallet, []);
+});
+
 test('an expired visitor turn offers no gas payment', async () => {
   const at = Date.now() - 150000, methods = [];
   const eth = { async request({ method }) { methods.push(method); } };

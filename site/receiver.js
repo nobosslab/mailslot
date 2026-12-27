@@ -38,7 +38,7 @@ export function setupReceiver({ $, el, getSlot, askQuote, liveStatus, link, shor
         kv('Backup', el('span', { class: 'addr' }, identity.backup)),
       ] : []),
       kv('Estimate', el('span', { class: 'expected' }, b.expected + ' ZEC')),
-      kv('Minimum', b.floor + ' ZEC after 2% slippage. Only your receiver enforces this.'),
+      kv('Receiver minimum', b.floor + ' ZEC after 2% slippage. Only the receiver on your computer enforces this. Someone else can forward first at a lower rate under the contract’s rules.'),
       kv('Swap cost', 'About ' + b.cost + ' USD now, including a ' + b.payoutFee + ' ZEC payout fee. No service fee.'),
       kv('Gas cap', MAX_BNB + ' BNB from your gas wallet. Failed calls can cost gas.'),
       kv('If refunded', 'Back to this slot. ' + (demo ? '' : 'Fee now ' + b.refund + ' ' + b.coin + '. ') + 'Fee up to ' + b.maxRefund + ' ' + b.coin + ' instead of a payout.'),

@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
 <link rel="stylesheet" href="style.css?v=invoice3">
-<script type="module" src="app.js?v=invoice3"></script>
+<script type="module" src="app.js?v=invoice4"></script>
 </head>
 <body>
 <header class="wrap">
@@ -32,9 +32,9 @@
 <main class="wrap">
 <section id="receive">
   <h2>One automatic invoice</h2>
-  <p id="once-intro">One exact payment. Run Node 22+ in a Mac or Linux terminal for an hour. Use a backup address and BNB for gas.</p>
+  <p id="once-intro">To get paid, run Node 22+ on Mac or Linux for an hour. Use a backup address. Pay swap fees and BNB gas.</p>
   <div id="once-setup">
-    <p class="small">Free preview with our addresses. You pay for swaps and gas.</p>
+    <p class="small">Try our example. No gas or fees.</p>
   </div>
   <div id="once-live" hidden>
     <p id="once-connect" class="note">Connecting to the receiver on your computer…</p>
@@ -54,7 +54,7 @@
     </div>
     <div id="once-terms" class="card" tabindex="-1" hidden>
       <table class="kv"><tbody id="once-table"></tbody></table>
-      <p class="small">Someone else can forward first at a lower rate under the contract’s rules. Funding your gas wallet costs extra.</p>
+      <p class="small">Funding your gas wallet costs extra.</p>
       <p class="small" id="compare"><a href="#paid-example">Compare with our Dec 24 receipt</a>. We rounded that payment to six decimal places for the example. For a real invoice, request the exact amount shown above.</p>
       <button type="button" class="ghost" id="once-rehearse" hidden>What do I send my client?</button>
       <div id="once-play" class="status" hidden>
@@ -91,7 +91,7 @@
   <p id="own"><a href="#slot">Set up my slot</a> · <a href="#paid-example">Dec 24 receipt</a> · <a href="#live-demo">2 USDT demo</a></p>
   <details id="once-help">
     <summary>Start the receiver on your computer</summary>
-    <p>Inspect the code before funding. Run in a terminal</p>
+    <p>On Windows you can preview the invoice in your browser. To run the receiver, use Mac or Linux. Inspect the code before funding. Run in a terminal</p>
     <pre class="wrapped"><code>git clone https://github.com/nobosslab/mailslot
 cd mailslot
 npm ci --ignore-scripts --omit=dev
@@ -193,12 +193,12 @@ node site/serve.mjs --receive</code></pre>
     <p class="small" id="slot-state"></p>
     <table class="bal"><tbody id="slot-bal"></tbody></table>
     <p class="small">Arrange a forwarder first or <a href="#receive">set up automatic forwarding</a>. We forward only our own slot. Your backup can take the balance at any time.</p>
-    <button type="button" id="fwd-btn">Forward now</button>
-    <p class="small">Checks your balance and a real 1Click quote without sending. If empty, it simulates 0.01 BNB.</p>
+    <button type="button" id="fwd-btn">Check forwarding quote</button>
+    <p class="small">No transfer. Checks your balance and a real 1Click quote. If the slot is empty, it simulates 0.01 BNB.</p>
   </div>
   <p class="msg err" id="slot-err" aria-live="polite"></p>
   <div id="fwd-out" class="card" hidden>
-    <p class="label" id="fwd-label">Forward now</p>
+    <p class="label" id="fwd-label">Forwarding quote · nothing sent</p>
     <table class="kv"><tbody id="fwd-kv"></tbody></table>
     <div id="fwd-next"></div>
   </div>
