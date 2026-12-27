@@ -431,7 +431,7 @@ async function askServer(body) {
   const r = await fetch(body ? LIVE : `${LIVE}${FOR ? `?for=${encodeURIComponent(FOR)}` : ''}`, { ...(body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...body, for: FOR }) } : {}), cache: 'no-store', signal: AbortSignal.timeout(15000) });
   const v = await r.json(); if (!isTime(v.now)) throw new Error('no answer'); live = v; liveAt = Date.now(); return v;
 }
-const SHUT = { gap: 'Visitors can start one every half hour.', day: 'Enough for today.', total: 'All of these payments have been made.', money: 'Our wallet for this is empty right now.' };
+const SHUT = { gap: 'Live payments are paused for at least 30 minutes between visitors. Each payment needs 2 USDT from our demo wallet.', day: 'Enough for today.', total: 'All of these payments have been made.', money: 'Live payments are paused. Our demo wallet needs a refill to cover another 2 USDT payment.' };
 function showButton() {
   const b = $('live-btn'); const v = live; b.hidden = !v || !(v.open || v.run || v.last);
   if (b.hidden) {
@@ -440,7 +440,7 @@ function showButton() {
   }
   b.disabled = false; b.textContent = v.run ? 'Watch the payment that is on its way' : v.open ? 'Send 2 real USDT through it now' : 'Show the last real payment';
   $('live-hand-row').hidden = !(v.open && !v.run && window.ethereum?.request);
-  $('live-shut').textContent = v.open || v.run ? '' : `${SHUT[v.why] || 'New payments are paused right now.'}${isTime(v.next) ? ` The next one can start at ${clock(v.next)}.` : ''}`;
+  $('live-shut').textContent = v.open || v.run ? '' : `${SHUT[v.why] || 'New payments are paused right now.'}${isTime(v.next) ? ` Check availability again at ${clock(v.next)}.` : ''}`;
 }
 function showRun() {
   const r = live?.run ?? (mine && live?.last?.n !== mine ? null : live?.last); $('live-out').hidden = !watch || !r; if (!watch || !r) return;

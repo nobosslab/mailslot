@@ -261,7 +261,7 @@ try {
     door.says = () => ({ open: false, why: 'gap', next: at + 1800e3, last: done }); ok(`${width}px live: arrived`, await till(/Done, 99 s from the press to the ZEC\. 1\.72 USD of 2 arrived/), await text('#live-now'));
     await page.waitForFunction(() => /SUCCESS/.test(document.getElementById('live-status').textContent), null, { timeout: 15000 }).catch(() => {});
     const links = await page.$$eval('#live-list a', (as) => as.map((a) => a.href));
-    ok(`${width}px live: three links, 1Click asked by the page itself, the next time is named`, links.join() === [`https://bscscan.com/tx/${TX('d')}`, `https://bscscan.com/tx/${TX('e')}`, `https://cipherscan.app/tx/${'f'.repeat(64)}`].join() && /SUCCESS/.test(await text('#live-status')) && /can start at/.test(await text('#live-shut')) && (await text('#live-btn')) === 'Show the last real payment', (await text('#live-status')).slice(0, 90));
+    ok(`${width}px live: three links, 1Click asked by the page itself, the next time is named`, links.join() === [`https://bscscan.com/tx/${TX('d')}`, `https://bscscan.com/tx/${TX('e')}`, `https://cipherscan.app/tx/${'f'.repeat(64)}`].join() && /SUCCESS/.test(await text('#live-status')) && /Check availability again at/.test(await text('#live-shut')) && (await text('#live-btn')) === 'Show the last real payment', (await text('#live-status')).slice(0, 90));
     await page.locator('#live-out').screenshot({ path: `${shots}${width}-live-2.png` });
     ok(`${width}px live: no sideways scroll, no script errors`, (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0 && !errs.length, errs.join(' | '));
     // A server that lies: nothing of it becomes a link or a tag.
@@ -275,7 +275,7 @@ try {
       return slow ? { open: false, why: 'trouble', next: at + 600e3, last: done } : { open: true, last: done };
     };
     await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn');
-    await page.waitForFunction(() => document.getElementById('live-msg').textContent, null, { timeout: 8000 }).catch(() => {}); ok(`${width}px live: a payment that was put aside is not hidden`, /took too long, so we put it aside/.test(await text('#live-msg')) && /can start at/.test(await text('#live-shut')), await text('#live-msg'));
+    await page.waitForFunction(() => document.getElementById('live-msg').textContent, null, { timeout: 8000 }).catch(() => {}); ok(`${width}px live: a payment that was put aside is not hidden`, /took too long, so we put it aside/.test(await text('#live-msg')) && /Check availability again at/.test(await text('#live-shut')), await text('#live-msg'));
     door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('#try-ours') && await page.isVisible('#once-sample') && /unavailable/.test(await text('#live-shut')));
     await page.close();
   }
