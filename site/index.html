@@ -26,14 +26,13 @@
 <header class="wrap">
   <p class="kicker">Mailslot · BNB Chain to Zcash</p>
   <h1>Get paid on BNB Chain. Hold shielded ZEC.</h1>
-  <p class="lead">Your customer sends USDT. Approve a 1Click swap later or let your computer forward it.</p>
-  <p class="small">Amounts and Zcash addresses are public. Shielded balances stay private. <a href="#public">Privacy limits</a></p>
+  <p class="lead" id="not-ready"><strong>A demonstration, not ready to hold other people’s money.</strong> Our own review says so. No outside audit. No real payment through the shop page yet (Dec 27). <a href="proof.html#review">Why</a> · <a href="#public">Privacy limits</a></p>
 </header>
 <main class="wrap">
 <section id="receive">
   <h2 id="invoice-title">One invoice · USDT or USDC</h2>
   <p id="once-resume" class="note" hidden>Started a watch? After a reload this tab cannot see it. Your watch may still be running. Reopen the private terminal link before you start another or ask for payment again.</p>
-  <p id="once-intro">To get paid: a computer with Node 22+, a backup, a BNB wallet, swap fees and BNB gas.</p>
+  <p id="once-intro">To try an invoice: a computer with Node 22+, a backup, a BNB wallet, swap fees and BNB gas.</p>
   <div id="once-setup">
     <p id="shop-start"><a href="mailslot.mjs" download="mailslot.mjs">Download Mailslot</a> · <a href="#once-help">Verify &amp; set up</a><br>Run <code>node mailslot.mjs</code>. Open its link.</p>
     <p class="small">Try our example. No gas or fees. · <a href="#verify">Verify Dec 24</a></p>
@@ -105,6 +104,7 @@
     </div>
   </div>
   <p id="setup-guide" class="small">Prefer automatic forwarding? On Mac or Linux run <code>node mailslot.mjs --receive</code>. This creates a separate gas wallet with an unencrypted key. Keep the computer online for up to an hour. Forward BNB separately. Wrong amount or late? Check the slot before anyone pays again. Anyone can forward eligible funds to your fixed address. Only your backup can withdraw elsewhere.</p>
+  <p id="risk" class="small">If you try it, use a small sum of your own and pay the invoice from a second wallet of yours. Whoever forwards a payment first can keep about 2.2 to 2.4 percent of it, because 1Click does not sign the partner fee. The automatic receiver has only run with simulated funds.</p>
   <p id="own"><a href="#slot">Set up my slot</a> · <a href="#paid-example">Dec 24 receipt</a> · <a href="#live-demo">2 USDT demo</a></p>
   <details id="once-help">
     <summary>Set up the shop page or automatic receiver</summary>
@@ -314,7 +314,7 @@ node site/serve.mjs --receive</code></pre>
 <section id="why">
   <h2>Why not just...</h2>
   <ul class="list">
-    <li><strong>...a permanent address from 1Click itself?</strong> Those need a partner key, and the money <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/reusable-deposit-addresses" rel="noopener noreferrer">stays the coin that was sent</a>. The kind that converts starts at <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/fee-config" rel="noopener noreferrer">1,000 USD and gives no refunds</a>. A slot needs no account, has taken 1.83 USDT, gets refunds back and has a way out that only you hold.</li>
+    <li><strong>...a permanent address from 1Click itself?</strong> Those need a partner key, and the money <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/reusable-deposit-addresses" rel="noopener noreferrer">stays the coin that was sent</a>. The kind that converts starts at <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/fee-config" rel="noopener noreferrer">1,000 USD and gives no refunds</a>. A slot needs no account, has taken 1.83 USDT, names itself for refunds and has a way out that only you hold. 1Click does not guarantee a refund.</li>
     <li><strong>...a fresh BNB wallet and a swap later?</strong> Its gas funding is public. You sign each time. With a slot, someone else can pay gas and forward to your fixed address.</li>
     <li><strong>...CrossPay in Zodl?</strong> It pays from shielded ZEC. Mailslot lets clients pay you without using Zcash.</li>
   </ul>
@@ -346,7 +346,7 @@ cd mailslot &amp;&amp; npm install &amp;&amp; npx forge build
 PRIVATE_KEY=0x... node script/keeper.mjs \
   0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7 \
   u1YOUR_ADDRESS 0xYOUR_BACKUP</code></pre>
-    <p class="small">With <code>WATCH=60</code> it stays and looks every minute. <code>FEE_TO</code> lets whoever runs it take a reward out of the swap, 0.3 percent if they name nothing else, and the contract refuses greedy ones. We take none and forward only our own slot. The keeper reports direct sender addresses to 1Click (connectedWallets). A sender may be a swap service.</p>
+    <p class="small">With <code>WATCH=60</code> it stays and looks every minute. <code>FEE_TO</code> lets whoever runs it take a reward out of the swap, 0.3 percent if they name nothing else, and the contract caps it: a stranger who forwards first can still keep about 2.2 to 2.4 percent of a balance, once. We take none and forward only our own slot. The keeper reports direct sender addresses to 1Click (connectedWallets). A sender may be a swap service.</p>
   </div>
 </section>
 

@@ -110,7 +110,7 @@ try {
   for (const width of [360,1280]) {
     const pg = await tab(false,width);
     assert.match(await pg.innerText('#once-setup'), /Try our example.*No gas or fees/);
-    assert.match(await pg.innerText('#once-intro'), /To get paid.*swap fees and BNB gas/);
+    assert.match(await pg.innerText('#once-intro'), /To try an invoice.*swap fees and BNB gas/);
     await pg.click('#once-sample');
     await pg.waitForSelector('#once-terms');
     assert.match(await pg.innerText('#once-table'), /8\.091354 USDT/);
