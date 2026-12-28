@@ -2,7 +2,7 @@
 
 An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
 
-**A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. Whoever forwards a payment can keep about 2.2 to 2.4 percent of it through a fee field 1Click does not sign. The shop page has carried one real payment, 2 USDT between two wallets of ours on December 28, 2026. The automatic receiver has carried none. If you try them, use a small sum of your own.
+**A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. The shop page has carried one real payment, 2 USDT between two wallets of ours on December 28, 2026. The automatic receiver has carried none. If you try them, use a small sum of your own.
 
 ## [Verify the 2 USDT invoice](https://nobosslab.com/mailslot/#verify)
 
@@ -12,7 +12,7 @@ Our customer wallet paid our own shop on BNB Chain mainnet on December 28, 2026.
 2. [1Click](https://1click.chaindefuser.com/v0/status?depositAddress=0x5D9f7eFcD5cdad353782673E4B36b9af280e9881) links the forward to a Zcash transaction and reports 0.00219116 ZEC, worth **1.74 USD**.
 3. [ZecBlock](https://api.zecblock.com/v1/transactions/ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec) shows 0.00231116 ZEC entering the shielded pool at 00:03:44 UTC. We saw 0.002311 ZEC in NoirWallet, worth **1.84 USD** at 1Click’s rate. The wallet’s own estimate was 1.83 USD. We cannot explain the 0.00012000 ZEC gap between the public figures.
 
-The check trusts the nodes, 1Click and the explorer. Only 1Click links the two chains. The pool movement cannot identify the receiving wallet or establish when a wallet showed it. [All three records](https://nobosslab.com/mailslot/proof.html#attempt-6) · [Verification code](site/receipt.mjs) · [Tests](site/receipt.test.mjs)
+The check trusts the nodes, 1Click and the explorer. BNB Chain and 1Click both publish the intended Zcash destination address. Only 1Click links the two transactions. The pool movement alone cannot tell us who received the money or when it appeared in their wallet. [All three records](https://nobosslab.com/mailslot/proof.html#attempt-6) · [Verification code](site/receipt.mjs) · [Tests](site/receipt.test.mjs)
 
 **[A separate 5 USDT payout](https://nobosslab.com/mailslot/proof.html#way-back)** ran on December 24. Our NoirWallet spent shielded ZEC to pay another BNB Chain address of ours exactly 5 USDT. This used an earlier balance.
 
@@ -203,7 +203,7 @@ A payment counts only if the transaction ID computed from the bytes is the one y
 
 - Who paid the slot, how much and when is public on BNB Chain, and the slot names its Zcash address. The backup address (event `Opened`) and whoever forwards are public too. Use a fresh `u1` address and a fresh backup for each slot: two slots with the same backup belong together for anybody who looks (two of ours do), and a backup that is your everyday wallet ties the slot to it. The ZEC amount is public when it enters the shielded pool. What you hold after that, and pay to other shielded addresses, is not.
 - On the way back the USDT, the ZEC leaving the pool and your refund address are public. Amounts and timing can link the two directions: we sold the ZEC of Dec 23 ten minutes after it arrived, and cipherscan.app marks the two as a likely round trip. On Dec 24 we waited five hours and took out another sum, and the same explorer found no match. That is no guarantee.
-- 1Click holds the money for a few minutes, longer when a swap fails (two hours in our first run), and the dollar values it signs are taken as true. Its partner fee field is not signed, so a forwarder can take up to about 2.4 percent once per balance; the value rule caps it but does not stop it.
+- 1Click holds the money for a few minutes, longer when a swap fails (two hours in our first run), and the dollar values it signs are taken as true. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee.
 - Small payments lose about 0.2 USD to 1Click's payout fee (0.00032 ZEC is deducted; the payout came 0.00007 to 0.00012 ZEC above the reported amount in the five runs we opened with the viewing key). In 9 practice quotes on Dec 24, 18:21 to 18:37 UTC, 25 USDT lost 0.24 to 0.47 USD, 1.0 to 1.9 percent in the swap. BNB gas and funding your gas account cost extra. The page asks for a quote for your own amount.
 - 1Click's terms apply to whoever forwards, and it screens quotes against sanctions and money laundering lists. This is a demonstration; we forward only our own slot.
 

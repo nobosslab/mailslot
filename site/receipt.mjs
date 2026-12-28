@@ -209,7 +209,7 @@ export function verifyShopStatus(s) {
 
 export function verifyShopZcash(z) {
   shielded(z,SHOP,'3722526','1798416224','-231116');
-  return 'ZecBlock shows 0.00231116 ZEC entering the shielded pool in block 3,722,526 at 00:03:44 UTC. The public record cannot identify the receiving wallet.';
+  return 'ZecBlock shows 0.00231116 ZEC entering the shielded pool in block 3,722,526 at 00:03:44 UTC. BNB Chain and 1Click show the intended destination address. The pool movement alone cannot show who received the money.';
 }
 
 export async function checkShop({rpc,status,zcash},report) {
