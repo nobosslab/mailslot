@@ -12,7 +12,7 @@ import { TOKEN, ASSET, ZEC, same } from './records.mjs';
 import { setupReceiver } from './receiver.js';
 import { setupShop } from './shop.js';
 import { userSaidNo } from './shop-state.mjs';
-import { setupReceipt } from './receipt.mjs';
+import { setupReceipt, setupShopReceipt } from './receipt.mjs';
 import { getNoirWallet } from '@noir-wallet/sdk';
 
 const RPC = 'https://bsc-rpc.publicnode.com';
@@ -875,6 +875,11 @@ function select(btn) {
 
 function init() {
   if ($('shop-form')) return setupShop({ $, el, link, local:LOCAL, rpc, slotOf, askQuote, toQuote, simulate, bscAccount, noirPair, status:readStatus });
+  if ($('verify-shop')) {
+    // When a local receiver is running, keep the invoice and its watch status first.
+    if (LOCAL) $('paid-example').before($('verify'));
+    setupShopReceipt({ $, rpc, status:readStatus });
+  }
   if ($('verify-receipt')) setupReceipt({ $, rpc, slotOf, status:readStatus });
   if ($('once-help')) {
     const setup = () => { if (location.hash === '#once-help') $('once-help').open = true; };

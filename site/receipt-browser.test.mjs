@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAVED } from './receipt.mjs';
+import { SAVED, SHOP } from './receipt.mjs';
 import { RECEIPTS, FACTORY } from './records.mjs';
 import { sample } from './saved-fixture.mjs';
 
@@ -20,7 +20,7 @@ try {
     const pg=await browser.newPage({viewport:{width,height},colorScheme:width>400?'dark':'light'});
     pg.setDefaultTimeout(7500);
     const calls=[];
-    let f=sample(SAVED),offline=false,denied=false;
+    let f=sample(SHOP),record=SHOP,offline=false,denied=false;
     await pg.addInitScript(()=>{
       window.requests=[];
       const request=async e=>{window.requests.push(e.method);throw Error('No wallet in this test');};
@@ -49,21 +49,27 @@ try {
         }
         if(u.origin===RECEIPTS){
           if(q.method==='eth_chainId')return answer(f.chain);
+          if(q.method==='eth_getBlockByNumber'){
+            assert.equal(record,SHOP);
+            assert.equal(q.params[1],false);
+            assert.ok([f.first.number,f.last.number].includes(q.params[0]));
+            return answer(q.params[0]===f.first.number?f.first:f.last);
+          }
           if(q.method==='eth_getTransactionReceipt'){
             if(denied)return r.fulfill({status:403,body:''});
-            assert.ok([SAVED.hash,SAVED.attempt.paidHash].includes(q.params[0]));
-            return answer(q.params[0]===SAVED.hash?f.sent:f.paid);
+            assert.ok([record.hash,record.attempt.paidHash].includes(q.params[0]));
+            return answer(q.params[0]===record.hash?f.sent:f.paid);
           }
         }
       }
       if(u.hostname==='1click.chaindefuser.com'&&u.pathname==='/v0/status'&&method==='GET'){
         calls.push('status');
-        assert.equal(u.searchParams.get('depositAddress'),SAVED.attempt.deposit);
+        assert.equal(u.searchParams.get('depositAddress'),record.attempt.deposit);
         return reply(f.status);
       }
       if(u.hostname==='api.zecblock.com'&&method==='GET'){
         calls.push('zcash');
-        assert.equal(u.pathname,'/v1/transactions/'+SAVED.zcash);
+        assert.equal(u.pathname,'/v1/transactions/'+record.zcash);
         return offline?r.abort():reply(f.zec);
       }
       errors.push(method+' '+u.origin+u.pathname);return r.abort();
@@ -72,15 +78,46 @@ try {
     assert.deepEqual(calls,[]);
     const within=()=>pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
     const first=await pg.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().top<innerHeight).map(e=>e.id));
-    const bottom=await pg.$eval('#once-sample',e=>e.getBoundingClientRect().bottom);
+    const bottom=await pg.$eval('#verify-shop',e=>e.getBoundingClientRect().bottom);
     assert.ok(await within(),width+'px first screen');
-    assert.deepEqual(first,['once-sample']);
-    assert.ok(bottom<=height,width+'px preview ends at '+bottom);
+    assert.deepEqual(first,['verify-shop']);
+    assert.ok(await pg.$eval('#shop-start',e=>e.getBoundingClientRect().top)>bottom);
+    assert.ok(await pg.isVisible('#once-sample'));
+    assert.equal(await pg.locator('#verify-shop').isEnabled(),true);
+    assert.ok(bottom<=height,width+'px proof ends at '+bottom);
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
     await pg.click('a[href="#verify"]');
     assert.deepEqual(calls,[],'no silent lookups');
     await pg.fill('#ua','keep-this');
     await pg.fill('#backup','keep-this-too');
+    const checkShop=async expected=>{
+      await pg.click('#verify-shop');
+      await pg.waitForFunction(()=>!document.getElementById('verify-shop').disabled);
+      assert.equal(await pg.getAttribute('#shop-summary','data-outcome'),expected);
+      assert.equal(await pg.isHidden('#verify-result'),true);
+      assert.deepEqual(await pg.evaluate(()=>window.requests),[]);
+      assert.equal(await pg.inputValue('#ua'),'keep-this');
+      assert.equal(await pg.inputValue('#backup'),'keep-this-too');
+      assert.ok(await within(),width+'px shop receipt');
+    };
+    await checkShop('match');
+    assert.deepEqual(calls.splice(0).sort(),['eth_chainId','eth_getTransactionReceipt','eth_getTransactionReceipt',
+      'eth_getBlockByNumber','eth_getBlockByNumber','status','zcash'].sort());
+    assert.match(await pg.innerText('#shop-bnb'),/2 USDT.*22 seconds/);
+    assert.match(await pg.innerText('#shop-summary'),/108 seconds/);
+    assert.match(await pg.innerText('#shop-zcash'),/0\.00231116/);
+    assert.match(await pg.innerText('#shop-status'),/0\.00219116/);
+    await pg.locator('#verify').screenshot({path:join(shots,'shop-receipt-'+width+'.png')});
+    f.last.timestamp='0x0';
+    await checkShop('incomplete');
+    assert.equal(await pg.getAttribute('#shop-bnb','data-outcome'),'mismatch');
+    f=sample(SHOP);offline=true;
+    await checkShop('incomplete');
+    assert.equal(await pg.getAttribute('#shop-zcash','data-outcome'),'unavailable');
+    assert.doesNotMatch(await pg.innerText('#shop-summary'),/Public records match/);
+    offline=false;await checkShop('match');
+    f=sample(SAVED);record=SAVED;calls.length=0;
+    await pg.click('a[href="#rounding"]');
     const run=async expected=>{
       await pg.click('#verify-receipt');
       await pg.waitForFunction(()=>!document.getElementById('verify-receipt').disabled);
@@ -96,7 +133,7 @@ try {
     assert.match(await pg.innerText('#verify-zcash'),/0\.01006362/);
     assert.match(await pg.innerText('#verify-status'),/0\.00999362/);
     assert.deepEqual(calls.sort(),['eth_call','eth_chainId','eth_getTransactionReceipt','eth_getTransactionReceipt','status','zcash'].sort());
-    await pg.locator('#verify').screenshot({path:join(shots,'receipt-'+width+'.png')});
+    await pg.locator('#rounding').screenshot({path:join(shots,'receipt-'+width+'.png')});
     f.paid.logs[0].data='0x'+'0'.repeat(64);
     await run('incomplete');
     assert.equal(await pg.getAttribute('#verify-bnb','data-outcome'),'mismatch');
@@ -108,11 +145,11 @@ try {
     denied=false;offline=true;
     await run('incomplete');
     assert.equal(await pg.getAttribute('#verify-zcash','data-outcome'),'unavailable');
-    await pg.locator('#verify').screenshot({path:join(shots,'no-zcash-'+width+'.png')});
+    await pg.locator('#rounding').screenshot({path:join(shots,'no-zcash-'+width+'.png')});
     offline=false;
     await run('match');
     await pg.close();
-    console.log('PASS '+width+'px receipt, changed payment, unavailable nodes, recovery. Preview ends at '+Math.ceil(bottom)+'px.');
+    console.log('PASS '+width+'px shop and rounding, changed payment, unavailable nodes, recovery. Proof ends at '+Math.ceil(bottom)+'px.');
   }
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }

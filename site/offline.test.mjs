@@ -56,6 +56,13 @@ function page(options = {}) {
     const e = new Element(); e.id = id; e.textContent = text.trim();
     e.value = /\bvalue="([^"]*)"/.exec(attrs)?.[1] ?? '';
     e.hidden = /\bhidden\b/.test(attrs); e.disabled = /\bdisabled\b/.test(attrs);
+    // The local page moves the public receipt behind the invoice.
+    e.before = node => {
+      const i = root.children.indexOf(node);
+      assert.ok(i >= 0);
+      root.children.splice(i, 1);
+      root.children.splice(root.children.indexOf(e), 0, node);
+    };
     root.append(e);
   }
   const el = (id) => root.find(id);
@@ -119,8 +126,19 @@ function page(options = {}) {
     URLSearchParams, Uint8Array, TextEncoder, TextDecoder, crypto: options.crypto ?? crypto, AbortSignal,
     setTimeout: options.timer ?? setTimeout, clearTimeout, setInterval() {}, console,
   }, { filename: 'site/dist/app.js' });
-  return { el, type, fire, wallet, quotes, calls, slots };
+  return { el, type, fire, wallet, quotes, calls, slots, index: id => root.children.indexOf(el(id)) };
 }
+
+test('the public page leads with the receipt and localhost leads with the invoice', () => {
+  const web = page({ host: 'mailslot.test' });
+  const local = page();
+  for (const { index } of [web, local]) {
+    for (const id of ['verify', 'receive', 'paid-example']) assert.ok(index(id) >= 0);
+  }
+  assert.ok(web.index('verify') < web.index('receive'));
+  assert.ok(local.index('receive') < local.index('verify'));
+  assert.ok(local.index('verify') < local.index('paid-example'));
+});
 
 for (const method of ['typing', 'NoirWallet']) {
   test(`after Try, ${method} selects a new recipient without borrowing our rescue address`, async () => {

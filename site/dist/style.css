@@ -190,17 +190,35 @@ body.automatic #once-identity { margin: 14px 0 24px; }
 #once-request { white-space: pre-wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
 #once-tracking button { min-height: 44px; }
 #once-funds:empty { display: none; }
-#verify { scroll-margin-block: 16px; }
-#verify h3 { margin-top: 0; }
-#verify-receipt { min-height: 46px; margin: 4px 0 8px; max-width: 100%; }
-#verify-receipt:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
-#verify-result { overflow-wrap: anywhere; }
-#verify-result dt { font-weight: 650; margin-top: 12px; }
-#verify-result dd { margin: 2px 0; }
-#verify-result [data-outcome="match"] { color: var(--ok); }
-#verify-result [data-outcome="mismatch"] { color: var(--err); }
-#verify-result [data-outcome="rejected"], #verify-result [data-outcome="unavailable"] { color: var(--warn); }
-#verify-summary[data-outcome="match"] { border-color: var(--ok); }
+/* The public receipt check and the independent rounding example. */
+#verify, #rounding, #verify-shop, #verify-receipt { scroll-margin-block: 16px; }
+#verify { border-block: 1px solid var(--line); padding-block: 18px; }
+#verify h2 { font-size: clamp(22px,4vw,27px); letter-spacing: -.025em; line-height: 1.18; margin: 4px 0 10px; text-wrap: balance; }
+#verify p { margin: 6px 0; }
+#verify .kicker { font-weight: 600; margin-top: 0; }
+#verify .proof-paths { font-size: 15px; margin: 12px 0 0; }
+.comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0 8px; }
+.comparison > div { background:var(--card); padding: 12px 14px; border-top: 3px solid var(--accent); }
+.comparison > div + div { border-color: var(--line); }
+.comparison h3, #rounding h3 { margin-top: 0; }
+.comparison h3 { font-size: 16px; line-height: 1.25; margin-bottom: 4px; }
+.comparison p, #verify .comparison p { font-size: 15px; line-height: 1.45; margin: 0; }
+#verify-shop, #verify-receipt { min-height: 46px; margin: 6px 0 2px; max-width: 100%; }
+#verify-shop:focus-visible, #verify-receipt:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+#verify-result, #shop-result { overflow-wrap: anywhere; }
+#shop-result { background: var(--card); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
+:is(#verify-result,#shop-result) dt { font-weight: 650; margin-top: 12px; }
+:is(#verify-result,#shop-result) dd { margin: 2px 0; }
+:is(#verify-result,#shop-result) [data-outcome="match"] { color: var(--ok); }
+:is(#verify-result,#shop-result) [data-outcome="mismatch"] { color: var(--err); }
+:is(#verify-result,#shop-result) [data-outcome="rejected"], :is(#verify-result,#shop-result) [data-outcome="unavailable"] { color: var(--warn); }
+#verify-summary[data-outcome="match"], #shop-summary[data-outcome="match"] { border-color: var(--ok); }
+@media (max-width:560px) {
+  #verify { padding-block: 14px; }
+  #verify-shop, #verify-receipt { width: 100%; padding-inline: 8px; }
+  .comparison { grid-template-columns: 1fr; gap: 8px; margin-block: 12px; }
+  .comparison > div { padding: 10px 12px; }
+}
 #once-terms, #once-tracking, #once-error { scroll-margin-block: 12px; }
 @media (max-width: 520px) {
   #once-tracking button { width: 100%; padding-inline: 8px; }

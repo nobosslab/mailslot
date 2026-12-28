@@ -138,3 +138,69 @@ test('the button clears stale results and cannot start another check mid-read',a
   assert.equal($('verify-receipt').disabled,false);
   assert.doesNotMatch($('verify-control').textContent,/Rejected as expected/);
 });
+
+test('the first public proof is the shop invoice, with the older rounding check kept separate',()=>{
+  const text=read('index.html');
+  for(const id of ['verify-shop','shop-bnb','shop-status','shop-zcash','shop-result','shop-summary','rounding'])
+    assert.equal(text.split('id="'+id+'"').length,2,id);
+  assert.ok(text.indexOf('id="verify-shop"')<text.indexOf('download="mailslot.mjs"'));
+  for(const snippet of ['108 seconds','both shop and customer','1.74 USD','1.84 USD','Gas was extra',
+    'Separate payout','5 USDT','href="#rounding"'])assert.ok(text.includes(snippet),snippet);
+  const proof=read('proof.html');
+  for(const snippet of ['index.html#verify','index.html#rounding','135 seconds','0.00012000 ZEC',
+    '1.83 USD','794.36 USD','0.0000321061 BNB'])assert.ok(proof.includes(snippet),snippet);
+});
+
+test('both BNB blocks, exact transfers, amounts, fees, dates and public pool movement must match',async()=>{
+  const {SHOP,verifyShopBnb,verifyShopStatus,verifyShopZcash}=await import('./receipt.mjs');
+  const facts=sample(SHOP);
+  assert.match(verifyShopBnb(facts),/0.0000367864 BNB/);
+  assert.match(verifyShopStatus(facts.status),/0.00219116 ZEC/);
+  assert.match(verifyShopZcash(facts.zec),/0.00231116 ZEC/);
+  const delta=Number(facts.zec.data.blockTime)-Number(facts.first.timestamp);
+  assert.equal(delta,108);
+  assert.equal(Number(facts.last.timestamp)-Number(facts.first.timestamp),22);
+  for (const change of [
+    f=>f.chain='0x61', f=>f.first.hash=f.last.hash, f=>f.last.timestamp='0x0',
+    f=>f.first.number=f.last.number, f=>f.paid.from=SHOP.slot, f=>f.paid.to=SHOP.attempt.payer,
+    f=>f.paid.gasUsed='0x0',f=>f.sent.effectiveGasPrice='0x1',f=>f.sent.gasUsed='0x01',
+    f=>f.paid.logs[0].removed=true, f=>f.sent.logs.pop(), f=>f.paid.logs[0].data='0x'+'0'.repeat(64),
+    f=>f.sent.logs[1].topics[2]=f.paid.logs[0].topics[2],
+  ]) { const f=sample(SHOP);change(f);assert.throws(()=>verifyShopBnb(f)); }
+  for(const change of [
+    s=>s.status='FAILED',s=>s.quoteResponse.quoteRequest.dry=true,
+    s=>s.quoteResponse.quoteRequest.refundTo=SHOP.attempt.payer, s=>s.quoteResponse.quote.depositAddress=SHOP.slot,
+    s=>s.quoteResponse.quote.minAmountOut='1', s=>s.swapDetails.amountIn='0',s=>s.swapDetails.amountOut='231116',
+    s=>s.swapDetails.refundedAmount='1',s=>s.swapDetails.originChainTxHashes=[],
+    s=>s.swapDetails.destinationChainTxHashes[0].hash='0'.repeat(64),
+  ]) {const s=sample(SHOP).status;change(s);assert.throws(()=>verifyShopStatus(s)); }
+  for(const change of [
+    z=>z.data.blockHeight='0',z=>z.data.isCanonical=false,z=>z.data.confirmations=0,
+    z=>z.data.valueBalanceZat='-219116',z=>z.data.ironwoodActions=2,z=>z.data.blockTime='0',
+  ]) {const z=sample(SHOP).zec;change(z);assert.throws(()=>verifyShopZcash(z));}
+});
+
+test('an absent or mismatched shop record cannot give a complete result',async()=>{
+  const {SHOP,checkShop}=await import('./receipt.mjs');
+  const f=sample(SHOP);
+  const rpc=async(method,params,provider)=>{
+    assert.equal(provider,RECEIPTS);
+    if(method==='eth_chainId')return f.chain;
+    if(method==='eth_getTransactionReceipt')return params[0]===SHOP.hash?f.sent:f.paid;
+    if(method==='eth_getBlockByNumber')return params[0]===f.first.number?f.first:f.last;
+    assert.fail('Unexpected RPC');
+  };
+  const rows={},report=(id,result)=>{rows[id]=result;};
+  const api={rpc,zcash:async h=>{assert.equal(h,SHOP.zcash);return f.zec;},
+    status:async d=>{assert.equal(d,SHOP.attempt.deposit);return f.status;}};
+  assert.equal(await checkShop(api,report),true);
+  assert.deepEqual(rows,{bnb:'match',status:'match',zcash:'match'});
+  const fail=async()=>{throw Error('offline');};
+  for(const [name,id] of [['rpc','bnb'],['zcash','zcash'],['status','status']]){
+    assert.equal(await checkShop({...api,[name]:fail},report),false);
+    assert.equal(rows[id],'unavailable');
+  }
+  f.status.swapDetails.amountOut='0';
+  assert.equal(await checkShop(api,report),false);
+  assert.deepEqual(rows,{bnb:'match',status:'mismatch',zcash:'match'});
+});

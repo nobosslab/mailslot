@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://nobosslab.com/mailslot/card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="8.09 USDT goes into an ordinary BNB address and comes out as shielded ZEC">
+<meta property="og:image:alt" content="An earlier test sent 8.09 USDT into a BNB Chain address and received shielded ZEC">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
 <link rel="stylesheet" href="style.css?v=shop">
@@ -26,16 +26,41 @@
 <header class="wrap">
   <p class="kicker">Mailslot · BNB Chain to Zcash</p>
   <h1>Get paid on BNB Chain. Hold shielded ZEC.</h1>
-  <p class="lead" id="not-ready"><strong>A demonstration, not ready to hold other people’s money.</strong> Our own review says so. No outside audit. One real payment so far through the shop page, <a href="proof.html#attempt-6">our own 2 USDT</a>. <a href="proof.html#review">Why</a> · <a href="#public">Privacy limits</a></p>
+  <p class="lead" id="not-ready"><strong>A demonstration, not ready to hold other people’s money.</strong> No outside audit. <a href="proof.html#review">Our review</a> · <a href="#public">Privacy limits</a></p>
 </header>
 <main class="wrap">
+<section id="verify" aria-labelledby="invoice-verify-title">
+  <p class="kicker">Dec 28, 2026 · BNB Chain mainnet · Our money</p>
+  <h2 id="invoice-verify-title">2 USDT shop invoice · 108 seconds</h2>
+  <p>We played both shop and customer. Our <a href="https://bscscan.com/tx/0x9ff7d36669f08353c9d958dc6e2100fad5648b49d17ce23ad52fff39b2da1012" rel="noopener noreferrer">payment</a> reached the slot. We <a href="https://bscscan.com/tx/0x8df4c7f5dd8b32ecee260cd836ebe42acb39d981268fae384b196831afc9c9a6" rel="noopener noreferrer">forwarded it</a> 22 seconds later. The <a href="https://cipherscan.app/tx/ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec" rel="noopener noreferrer">Zcash block</a> followed 86 seconds after that.</p>
+  <button type="button" id="verify-shop" aria-controls="shop-result" aria-describedby="check-sources">Verify the 2 USDT invoice</button>
+  <p id="check-sources" class="small">Read BNB Chain, 1Click and ZecBlock. No wallet, download or payment.</p>
+  <div id="shop-result" hidden>
+    <p class="note" role="status" id="shop-summary"></p>
+    <dl>
+      <dt>BNB Chain · payment and forward</dt><dd id="shop-bnb"></dd>
+      <dt>1Click · link between transactions</dt><dd id="shop-status"></dd>
+      <dt>Zcash · public pool movement</dt><dd id="shop-zcash"></dd>
+    </dl>
+    <p class="small">This check relies on the nodes, 1Click and the explorer. Only 1Click links the two chains. <a href="proof.html#attempt-6">Open the records</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/site/receipt.mjs" rel="noopener noreferrer">Read the checks</a></p>
+  </div>
+  <div class="comparison">
+    <div><h3>What arrived</h3>
+      <p>1Click reported <strong>1.74 USD</strong>. Our wallet showed 0.002311 ZEC, worth <strong>1.84 USD</strong> at 1Click’s rate. Gas was extra. <a href="proof.html#attempt-6">Why two figures?</a></p>
+    </div>
+    <div><h3>Separate payout · Dec 24</h3>
+      <p>We spent shielded ZEC to pay another address of ours <strong>5 USDT</strong> on BNB Chain. <a href="proof.html#way-back">Check that payment</a>.</p>
+    </div>
+  </div>
+  <p class="proof-paths"><a href="#rounding">Try the Dec 24 rounding test</a> · <a href="#receive">Try your own invoice</a></p>
+</section>
 <section id="receive">
   <h2 id="invoice-title">One invoice · USDT or USDC</h2>
   <p id="once-resume" class="note" hidden>Started a watch? After a reload this tab cannot see it. Your watch may still be running. Reopen the private terminal link before you start another or ask for payment again.</p>
   <p id="once-intro">To try an invoice: a computer with Node 22+, a backup, a BNB wallet, swap fees and BNB gas.</p>
   <div id="once-setup">
     <p id="shop-start"><a href="mailslot.mjs" download="mailslot.mjs">Download Mailslot</a> · <a href="#once-help">Verify &amp; set up</a><br>Run <code>node mailslot.mjs</code>. Open its link.</p>
-    <p class="small">Try our example. No gas or fees. · <a href="#verify">Verify Dec 24</a></p>
+    <p class="small">Try our example. No gas or fees. · <a href="#verify">Verify our 2 USDT invoice</a></p>
   </div>
   <div id="once-live" hidden>
     <p id="once-connect" class="note">Connecting to the receiver on your computer…</p>
@@ -124,19 +149,19 @@ node site/serve.mjs --receive</code></pre>
 </section>
 
 <section id="paid-example">
-  <h2>Our December 24 payment</h2>
-  <p class="label" id="trail-label">Dec 24 · Our funds · 97 seconds to the wallet</p>
+  <h2>Rounding test · Dec 24, 2026</h2>
+  <p class="label" id="trail-label">Our earlier keeper · Our funds · 97 seconds between blocks</p>
   <ol class="trail three">
     <li><strong>Paid in</strong> 8.091354190617729032 USDT <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
     <li><strong>Forwarded</strong> by our keeper script after 14 s <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
     <li><strong>Arrived</strong> 0.01006362 ZEC 83 s after forwarding <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
   </ol>
   <p>1Click reported 0.00999362 ZEC. Our wallet shows 0.00007 ZEC more. We don’t know why. At 1Click’s prices the wallet received $7.82, so the swap cost about $0.27 plus 0.000024 BNB gas, excluding slot funding. <a href="proof.html#attempt-5">Check the receipt</a>.</p>
-  <p class="small">We ordered a swap from 8.1 USDC on Solana to pay our slot. The preview rounds the incoming USDT to 8.091354. The full payment would exceed that invoice and stop it. We used our earlier keeper. The one-invoice receiver has run on a chain copy with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
-  <div id="verify" class="card">
-    <h3>Check this payment without a wallet</h3>
+  <p class="small">We ordered a swap from 8.1 USDC on Solana to pay our slot. The preview rounds the incoming USDT to 8.091354. The full payment would exceed that invoice and stop it. We used our earlier keeper. We tested the automatic receiver separately with simulated funds. <a href="#pay">See our separate 5 USDT payout</a>.</p>
+  <div id="rounding" class="card">
+    <h3>What if the invoice drops the last digits?</h3>
     <p>Read the December 24 receipts from BNB Chain, then check the same transfer against the rounded amount. Compare the 1Click report and the public Zcash transaction.</p>
-    <button id="verify-receipt" type="button" aria-controls="verify-result">Verify December 24 payment</button>
+    <button id="verify-receipt" type="button" aria-controls="verify-result">Test the rounded invoice</button>
     <div id="verify-result" hidden>
       <p class="note" role="status" id="verify-summary"></p>
       <dl>
@@ -262,9 +287,9 @@ node site/serve.mjs --receive</code></pre>
 <section id="pay">
   <h2>Pay someone on BNB Chain</h2>
   <p>Send an exact USDT amount to a BNB Chain address from shielded ZEC. NoirWallet pays 1Click for the swap. Here you can preview the request without sending.</p>
-  <p class="note">Five hours after receiving ZEC on Dec 24, we chose to pay 5 USDT. NoirWallet spent 0.00641615 ZEC. <a href="proof.html#way-back">Check the receipt</a>. No pay button on the web.</p>
+  <p class="note">On Dec 24 we paid a separate address of ours 5 USDT. NoirWallet sent 0.00641615 ZEC plus a 0.000036 ZEC network fee. This predates the Dec 28 shop invoice. <a href="proof.html#way-back">Check the receipt</a>. No pay button on the web.</p>
   <ul class="trail payout">
-    <li><strong>Paid out</strong> 5 USDT after three minutes <a class="tx" href="https://bscscan.com/tx/0xd445b43701a8970abc5e7aba6b0d4910e9c159e2329fc7151d1564328cebaeca" rel="noopener noreferrer">0xd445b437...aeca</a></li>
+    <li><strong>Paid out</strong> 5 USDT · 135 seconds between blocks <a class="tx" href="https://bscscan.com/tx/0xd445b43701a8970abc5e7aba6b0d4910e9c159e2329fc7151d1564328cebaeca" rel="noopener noreferrer">0xd445b437...aeca</a></li>
   </ul>
   <div id="pay-last" class="card" hidden>
     <p class="label">Your last payment from this browser</p>
