@@ -26,6 +26,7 @@ const quote = () => ({ amountIn: bill.amount, amountOut: '1234500', minAmountOut
     deadline: new Date(Date.now() + 260400000).toISOString(), timeWhenInactive: new Date(Date.now() + 260400000).toISOString() });
 const response = () => ({ quote: quote(), quoteRequest: { slippageTolerance: 200 }, timestamp: new Date().toISOString(),
     signature: 'ed25519:' + '2'.repeat(86) });
+const firm = () => ({ ...response(), quote: { ...quote(), minAmountOut: '1222155' }, quoteRequest: { slippageTolerance: 100 } });
 const raw = '0x1234', hash = keccak256(raw), ready = { hash, raw };
 function rig(changes = {}) {
     const attempts = [], records = [];
@@ -59,12 +60,29 @@ test('terms include both payout cost and possible refund', () => {
     assert.equal(p.refund,'0.01');
     assert.equal(p.maxRefund,'0.2');
     assert.equal(p.payoutFee, '0.00032');
-    assert.equal(accept(p, response()).minimum, p.minimum);
+    assert.equal(accept(p, firm()).minimum, '1222155');
+    assert.throws(() => accept(p, response()), /quote terms/);
     for (const changes of [{ amountIn: '1' }, { amountOut: '0' }, { refundFee: '200000000000000001' },
         { amountOutUsd: '9.00' }, { minAmountOut: '1234501' }, { amountInUsd: 'nan' }, { minAmountOut: undefined }])
         assert.throws(() => terms(bill, { ...quote(), ...changes }));
     assert.throws(() => accept(p, { ...response(), quote: { ...quote(), amountOut: '1234499', minAmountOut: '1209809' } }), /minimum/);
-    assert.throws(() => accept(p, { ...response(), quoteRequest: { slippageTolerance: 200, appFees: [{}] } }));
+    assert.throws(() => accept(p, { ...firm(), quoteRequest: { slippageTolerance: 100, appFees: [{}] } }));
+});
+test('the 5 USDT preview keeps its original minimum when the rate moves before a payment', () => {
+    const order = invoice('USDT', '5');
+    const q = { ...quote(), amountIn: order.amount, amountInUsd: '4.996200000000',
+        amountOutUsd: '4.695041649500', amountOut: '578813', minAmountOut: '567236' };
+    const accepted = terms(order, q);
+    const price = (output, min, bps=100) => ({ quoteRequest: { slippageTolerance: bps },
+        quote: { ...q, amountOutUsd: '4.693816813000', amountOut: String(output), minAmountOut: String(min) } });
+    // The later rate from our rehearsal. With 2% on both quotes the second floor was lower by 148 zats.
+    assert.throws(() => accept(accepted, price(578662, 567088, 200)), /minimum/);
+    assert.equal(accept(accepted, price(578662, 572875)).minimum, '572875');
+    assert.equal(accepted.minimum, '567236');
+    assert.equal(accept(accepted, price(572966, 567236)).minimum, accepted.minimum);
+    assert.throws(() => accept(accepted, price(572965, 567235)), /minimum/);
+    assert.throws(() => accept(accepted, price(578662, 572874)), /quote terms/);
+    assert.throws(() => accept(accepted, price(578662, 572875, 200)), /quote terms/);
 });
 test('preview grants no authority, requires exact current agreement and expires', async () => {
     const r = rig();
@@ -197,7 +215,7 @@ function payment({ coin = 'USDT', mode = '' } = {}) {
     const logs = [{
         address: mode === 'wrong receipt' ? address('f') : slot,
         topics: encodeEventTopics({ abi:[topic], args: { token, depositAddress: deposit } }),
-        data: encodeAbiParameters([{ type:'uint256' },{ type:'uint256' },{ type:'uint256' }],[amount,1234500n,1209810n]),
+        data: encodeAbiParameters([{ type:'uint256' },{ type:'uint256' },{ type:'uint256' }],[amount,1234500n,1222155n]),
     }];
     let head = 1000n, paid = mode === 'prepaid', balance = paid ? amount : 0n;
     const calls = [], writes = [], markers = [], simulations = [];
@@ -230,9 +248,10 @@ function payment({ coin = 'USDT', mode = '' } = {}) {
     };
     const requestQuote = async q => {
         calls.push(q);
-        const a = response();
+        const a = q.dry ? response() : firm();
         if (!q.dry && mode === 'stale') a.timestamp = '2000-01-01T00:00:00Z';
         if (!q.dry && mode === 'low') Object.assign(a.quote,{ amountOut:'1234499', minAmountOut:'1209809' });
+        if (!q.dry && mode === 'wrong limit') a.quoteRequest.slippageTolerance = 200;
         if (!q.dry && mode === 'changed') balance++;
         return a;
     };
@@ -253,6 +272,8 @@ for (const coin of ['USDT','USDC']) test(coin + ' end-to-end through the actual 
     assert.deepEqual(x.calls[1].connectedWallets,[bob.toLowerCase(),alice.toLowerCase()]);
     assert.equal(x.calls[0].dry,true);
     assert.equal(x.calls[1].dry,false);
+    assert.equal(x.calls[0].slippageTolerance,200);
+    assert.equal(x.calls[1].slippageTolerance,100);
     assert.equal(x.simulations[0].account,x.account.address);
     assert.equal(x.simulations[0].gas,GAS);
     assert.equal(x.writes.length,1);
@@ -268,7 +289,7 @@ for (const coin of ['USDT','USDC']) test(coin + ' end-to-end through the actual 
     assert.equal(args.args[1],form.backup);
     assert.equal(args.args[2].toLowerCase(),TOKEN[coin].toLowerCase());
     assert.equal(args.args[3].amount,10n**19n);
-    assert.equal(args.args[3].minAmountOut,1209810n);
+    assert.equal(args.args[3].minAmountOut,1222155n);
     assert.deepEqual(x.markers,[{ hash:keccak256(data),slot }]);
     await x.tick();
     assert.equal(x.state().deposit,deposit, JSON.stringify(x.state()));
@@ -277,7 +298,7 @@ for (const coin of ['USDT','USDC']) test(coin + ' end-to-end through the actual 
     assert.equal(x.state().paid,'10');
     assert.equal(x.state().coin,coin);
 });
-for (const mode of ['network','slot','prepaid','gas','pending nonce','no history','wrong amount','rejected','other slot','stale','low','changed'])
+for (const mode of ['network','slot','prepaid','gas','pending nonce','no history','wrong amount','rejected','other slot','stale','low','wrong limit','changed'])
     test('reject before submit on ' + mode, async () => {
         const x = payment({ mode });
         if (['network','slot','prepaid'].includes(mode)) await assert.rejects(x.enroll());

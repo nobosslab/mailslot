@@ -28,10 +28,14 @@ export function terms(spec, q) {
     expected: formatUnits(expected, 8), cost: (a - b).toFixed(2), refund: formatUnits(refund, 18),
     maxRefund: formatUnits(amount / 50n, 18), payoutFee: formatUnits(fee, 8) };
 }
+// Keep the preview floor fixed. Reserve part of its 2% for price changes before payment.
+// Only the automatic receiver asks for the tighter 1% limit on the signed quote.
+export const FORWARD_BPS = 100;
 export function accept(spec, reply) {
   const t = terms(spec, reply.quote);
   if (BigInt(t.minimum) < BigInt(spec.minimum)) throw Error('The new quote pays less than your minimum. Check the slot.');
-  if (reply.quoteRequest?.slippageTolerance !== 200 || reply.quoteRequest?.appFees?.length)
+  if (reply.quoteRequest?.slippageTolerance !== FORWARD_BPS || reply.quoteRequest?.appFees?.length ||
+      BigInt(t.minimum) < BigInt(reply.quote.amountOut) * BigInt(10000 - FORWARD_BPS) / 10000n)
     throw Error('Unexpected quote terms. Check the slot.');
   return t;
 }

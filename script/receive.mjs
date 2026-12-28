@@ -7,7 +7,7 @@ import { bsc } from 'viem/chains';
 import { ask, TOKEN, toQuote } from './quote.mjs';
 import { tokenPayers } from './history.mjs';
 import { FACTORY, OURS, ZERO, factoryAbi, forwardAbi, computeAddress, uaItems, checkUa, checkBackup, linked } from '../site/addresses.mjs';
-import { GAS, PRICE, MAX_GAS, MAX_BNB, WINDOW, REVIEW, invoice, terms, accept } from '../site/invoice.mjs';
+import { GAS, PRICE, MAX_GAS, MAX_BNB, WINDOW, REVIEW, invoice, terms, accept, FORWARD_BPS } from '../site/invoice.mjs';
 
 const same = (a,b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
 const event = parseAbiItem('event Forwarded(address indexed token, uint256 amount, address indexed depositAddress, uint256 zatoshi, uint256 minZatoshi)');
@@ -51,7 +51,7 @@ export function mainnet({ account, record, pub = createPublicClient({ chain: bsc
     }
     const gasBalance = () => pub.getBalance({ address: gas, blockTag: 'pending' });
     const quote = (p, dry, connectedWallets) => requestQuote({ coin: p.coin, amount: BigInt(p.amount), slot: p.slot,
-        zcashAddress: p.ua, dry, connectedWallets });
+        zcashAddress: p.ua, dry, connectedWallets, slippageTolerance: dry ? 200 : FORWARD_BPS });
     async function prepare(p, start) {
         await chain();
         const head = await pub.getBlockNumber({ cacheTime: 0 });
@@ -64,7 +64,10 @@ export function mainnet({ account, record, pub = createPublicClient({ chain: bsc
         const payers = await tokenPayers(pub, p.slot, p.coin, funds, block, { lookback: block - start, chunk: 1000n });
         need(payers.length > 0 && payers.length <= 8, 'Check the payers for this invoice.');
         const answer = await quote(p, false, payers);
-        accept(p, answer);
+        try { accept(p, answer); }
+        catch {
+            throw new Stop('The new quote did not meet the agreed minimum or fee limits. Check the slot before taking any action.');
+        }
         const q = toQuote(answer);
         const time = Date.parse(q.timestamp);
         need(Number.isFinite(time) && Math.abs(Date.now() - time) <= 120000, 'Stale signed quote. Check the slot.');
