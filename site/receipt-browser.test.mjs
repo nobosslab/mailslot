@@ -105,6 +105,11 @@ try {
       'eth_getBlockByNumber','eth_getBlockByNumber','status','zcash'].sort());
     assert.match(await pg.innerText('#shop-bnb'),/2 USDT.*22 seconds/);
     assert.match(await pg.innerText('#shop-summary'),/108 seconds/);
+    const limits = pg.locator('#shop-summary + #shop-limits');
+    assert.ok(await limits.isVisible());
+    assert.match(await limits.innerText(),/Only 1Click links.*cannot identify.*0\.00012000 ZEC gap remains unexplained/);
+    assert.ok(await limits.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+    assert.match(await pg.innerText('#verify .comparison'),/1\.74 USD.*1\.84 USD.*1\.83 USD/);
     assert.match(await pg.innerText('#shop-zcash'),/0\.00231116/);
     assert.match(await pg.innerText('#shop-status'),/0\.00219116/);
     await pg.locator('#verify').screenshot({path:join(shots,'shop-receipt-'+width+'.png')});

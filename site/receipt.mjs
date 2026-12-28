@@ -240,7 +240,7 @@ export function setupShopReceipt({$,rpc,status,zcash=readZcash}) {
     try { ok=await checkShop({rpc,status,zcash},report); }
     finally {
       summary.dataset.outcome=ok?'match':'incomplete';
-      summary.textContent=ok?'Public records match this invoice. The two reported ZEC amounts differ. 108 seconds between payment and Zcash blocks.':
+      summary.textContent=ok?'Public records match this invoice. 108 seconds between payment and Zcash blocks.':
         'Check incomplete. Review the rows and retry. A missing response does not mean payment failed.';
       button.disabled=false;
       button.textContent='Check the 2 USDT invoice again';

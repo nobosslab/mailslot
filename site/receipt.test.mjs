@@ -141,7 +141,7 @@ test('the button clears stale results and cannot start another check mid-read',a
 
 test('the first public proof is the shop invoice, with the older rounding check kept separate',()=>{
   const text=read('index.html');
-  for(const id of ['verify-shop','shop-bnb','shop-status','shop-zcash','shop-result','shop-summary','rounding'])
+  for(const id of ['verify-shop','shop-bnb','shop-status','shop-zcash','shop-result','shop-summary','shop-limits','rounding'])
     assert.equal(text.split('id="'+id+'"').length,2,id);
   assert.ok(text.indexOf('id="verify-shop"')<text.indexOf('download="mailslot.mjs"'));
   for(const snippet of ['108 seconds','both shop and customer','1.74 USD','1.84 USD','Gas was extra',

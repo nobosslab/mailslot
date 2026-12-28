@@ -36,17 +36,18 @@
   <button type="button" id="verify-shop" aria-controls="shop-result" aria-describedby="check-sources">Verify the 2 USDT invoice</button>
   <p id="check-sources" class="small">Read BNB Chain, 1Click and ZecBlock. No wallet, download or payment.</p>
   <div id="shop-result" hidden>
-    <p class="note" role="status" id="shop-summary"></p>
+    <p class="note" role="status" id="shop-summary" aria-describedby="shop-limits"></p>
+    <p id="shop-limits"><strong>Only 1Click links the two chains.</strong> The public record cannot identify the receiving wallet. The 0.00012000 ZEC gap remains unexplained.</p>
     <dl>
       <dt>BNB Chain · payment and forward</dt><dd id="shop-bnb"></dd>
       <dt>1Click · link between transactions</dt><dd id="shop-status"></dd>
       <dt>Zcash · public pool movement</dt><dd id="shop-zcash"></dd>
     </dl>
-    <p class="small">This check relies on the nodes, 1Click and the explorer. Only 1Click links the two chains. <a href="proof.html#attempt-6">Open the records</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/site/receipt.mjs" rel="noopener noreferrer">Read the checks</a></p>
+    <p class="small">This check relies on the nodes, 1Click and the explorer. <a href="proof.html#attempt-6">Open the records</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/site/receipt.mjs" rel="noopener noreferrer">Read the checks</a></p>
   </div>
   <div class="comparison">
     <div><h3>What arrived</h3>
-      <p>1Click reported <strong>1.74 USD</strong>. Our wallet showed 0.002311 ZEC, worth <strong>1.84 USD</strong> at 1Click’s rate. Gas was extra. <a href="proof.html#attempt-6">Why two figures?</a></p>
+      <p>1Click reported <strong>1.74 USD</strong>. NoirWallet showed 0.002311 ZEC, worth <strong>1.84 USD</strong> at 1Click’s rate. The wallet estimated 1.83 USD. Gas was extra. <a href="proof.html#attempt-6">Why two figures?</a></p>
     </div>
     <div><h3>Separate payout · Dec 24</h3>
       <p>We spent shielded ZEC to pay another address of ours <strong>5 USDT</strong> on BNB Chain. <a href="proof.html#way-back">Check that payment</a>.</p>

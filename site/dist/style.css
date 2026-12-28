@@ -12,7 +12,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 syste
 .wrap { max-width: 760px; margin: 0 auto; padding: 0 18px; }
 header.wrap { padding-top: 36px; padding-bottom: 22px; }
 .kicker { margin: 0; color: var(--mute); font-size: 14px; letter-spacing: .02em; }
-h1 { font-size: 40px; line-height: 1.1; margin: 6px 0 14px; }
+h1 { text-wrap: balance; font-size: 40px; line-height: 1.1; margin: 6px 0 14px; }
 h1::after { content: ""; display: block; width: 64px; height: 5px; background: var(--accent); margin-top: 12px; }
 .lead { font-size: 19px; margin: 0 0 18px; }
 .trail { list-style: none; counter-reset: t; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 8px 0 6px; padding: 0; }
@@ -86,7 +86,7 @@ footer p { margin: 4px 0; }
   header .row.wraps button { width: 100%; padding-inline: 8px; min-height: 44px; }
   header .row.wraps { gap: 7px; }
   .trail:not(.three) li { font-size: 14px; }
-  h1 { font-size: 26px; margin-bottom: 8px; text-wrap: balance; }
+  h1 { font-size: 26px; margin-bottom: 8px; }
   h1::after { margin-top: 8px; }
   .lead { font-size: 16px; line-height: 1.4; margin-bottom: 10px; }
   .trail, .trail.three { grid-template-columns: 1fr; gap: 4px; }
@@ -206,6 +206,7 @@ body.automatic #once-identity { margin: 14px 0 24px; }
 #verify-shop, #verify-receipt { min-height: 46px; margin: 6px 0 2px; max-width: 100%; }
 #verify-shop:focus-visible, #verify-receipt:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
 #verify-result, #shop-result { overflow-wrap: anywhere; }
+#shop-limits { font-size: 15px; line-height: 1.45; color: var(--fg); }
 #shop-result { background: var(--card); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
 :is(#verify-result,#shop-result) dt { font-weight: 650; margin-top: 12px; }
 :is(#verify-result,#shop-result) dd { margin: 2px 0; }
