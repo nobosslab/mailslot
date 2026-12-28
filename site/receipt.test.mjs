@@ -145,10 +145,10 @@ test('the first public proof is the shop invoice, with the older rounding check 
     assert.equal(text.split('id="'+id+'"').length,2,id);
   assert.ok(text.indexOf('id="verify-shop"')<text.indexOf('download="mailslot.mjs"'));
   for(const snippet of ['108 seconds','both shop and customer','1.74 USD','1.84 USD','Gas was extra',
-    'Separate payout','5 USDT','href="#rounding"'])assert.ok(text.includes(snippet),snippet);
+    'Separate payout','5 USDT','href="#rounding"','href="proof.html#invoice-amounts"'])assert.ok(text.includes(snippet),snippet);
   const proof=read('proof.html');
   for(const snippet of ['index.html#verify','index.html#rounding','135 seconds','0.00012000 ZEC',
-    '1.83 USD','794.36 USD','0.0000321061 BNB'])assert.ok(proof.includes(snippet),snippet);
+    '1.83 USD','794.36 USD','0.0000321061 BNB','id="invoice-amounts"'])assert.ok(proof.includes(snippet),snippet);
 });
 
 test('both BNB blocks, exact transfers, amounts, fees, dates and public pool movement must match',async()=>{
