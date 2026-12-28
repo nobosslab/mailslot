@@ -166,6 +166,8 @@ export const SHOP = Object.freeze({
   }),
   zcash:'ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec',
   zcashBlockHash:'0000000000796eecedf5ca3d55fc977aed0c6507e8c9492801754eee8058970e',
+  near:'RMj7krmS9NAqEYiJKB4MkcM6j6mkCgFjfi3fD3SeRni',
+  verification:'QGUJeuj4BUdP5YYR9Z7tk7CZaB3vkAAf6xX1enN2tyw',
 });
 
 async function readShop(rpc) {
@@ -201,6 +203,8 @@ export function verifyShopStatus(s) {
   need(r.originAsset===ASSET.USDT && r.destinationAsset===ZEC && r.amount===amount && q.amountIn===amount &&
     same(r.refundTo,slot) && same(q.depositAddress,a.deposit) && q.amountOut===a.quoted && q.minAmountOut===a.minimum &&
     tx.depositedAmount===amount && tx.amountIn===amount && tx.refundedAmount==='0' && tx.amountOut==='219116' &&
+    Array.isArray(tx.nearTxHashes) && tx.nearTxHashes.at(-1)===SHOP.near &&
+    q.withdrawFee==='32000' && tx.withdrawFee===q.withdrawFee &&
     tx.originChainTxHashes?.length===1 && same(tx.originChainTxHashes[0]?.hash,hash) &&
     tx.destinationChainTxHashes?.length===1 && same(tx.destinationChainTxHashes[0]?.hash,zcash),
     'The swap amount, deposit, quote or transaction link differs.');
@@ -212,16 +216,54 @@ export function verifyShopZcash(z) {
   return 'ZecBlock shows 0.00231116 ZEC entering the shielded pool in block 3,722,526 at 00:03:44 UTC. BNB Chain and 1Click show the intended destination address. The pool movement alone cannot show who received the money.';
 }
 
-export async function checkShop({rpc,status,zcash},report) {
+async function readBridge(hash) {
+  const response=await fetch('https://mainnet.api.bridge.nearone.org/api/v4/transfers/transfer?transaction_hash='+hash,
+    {cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
+  if (!response.ok) throw Error('Bridge lookup unavailable.');
+  return response.json();
+}
+
+// Compare the same named withdrawal on three public records. Values are in zats.
+// Never use a pool movement alone to conclude which private wallet got paid.
+export function verifyShopFees([status,zec,bridge]) {
+  verifyShopStatus(status);
+  verifyShopZcash(zec);
+  const a=bridge?.transfers?.[0], meta=a?.utxo_meta, final=a?.finalised;
+  const target=status.quoteResponse.quoteRequest.recipient;
+  need(Array.isArray(bridge?.transfers) && bridge.transfers.length===1 && a?.status==='Settled' &&
+    a.origin_chain==='Near' && a.destination_chain==='Zcash' && a.sender==='near:intents.near' &&
+    a.token_id==='near:zec.omft.near' && typeof target==='string' && target.startsWith('u1') &&
+    a.recipient==='zcash:'+target && a.initialised?.transaction_hash===SHOP.near &&
+    a.verified?.transaction_hash===SHOP.verification && final?.transaction_hash===SHOP.zcash &&
+    final.details?.block_hash===SHOP.zcashBlockHash && final.details.block_height===3722526 &&
+    a.utxo_winning_tx_hash===SHOP.zcash && meta?.pending_sign_id===SHOP.zcash &&
+    meta.chain==='Zcash', 'Different or missing bridge withdrawal.');
+  let cap;
+  try { cap=JSON.parse(a.msg).MaxGasFee; } catch {}
+  need(a.amount==='251116' && cap==='22000' && a.fee==='0' && a.native_fee==='0' &&
+    meta.protocol_fee==='0' && meta.relayer_fee==='10000' && zec.data.feeZat==='10000',
+    'The withdrawal amount, fee limit or charges differ.');
+  const allowance=BigInt(status.swapDetails.withdrawFee), relay=BigInt(meta.relayer_fee);
+  const out=BigInt(status.swapDetails.amountOut), gross=BigInt(a.amount), fee=BigInt(zec.data.feeZat);
+  const pool=-BigInt(zec.data.valueBalanceZat);
+  need(gross-out===allowance && allowance===relay+BigInt(cap) && gross-relay-fee===pool &&
+    pool-out===12000n, 'The public fee records do not balance.');
+  return 'Of 251,116 zats, 1Click allowed 32,000 for withdrawal. The relayer took 10,000. Zcash used 10,000 of its 22,000 cap. The remaining 231,116 zats entered the pool.';
+}
+
+export async function checkShop({rpc,status,zcash,bridge},report) {
+  const sale=Promise.resolve().then(()=>status(SHOP.attempt.deposit));
+  const zec=Promise.resolve().then(()=>zcash(SHOP.zcash));
   const done=await Promise.all([
     comparePart(report,'bnb',()=>readShop(rpc),verifyShopBnb),
-    comparePart(report,'status',()=>status(SHOP.attempt.deposit),verifyShopStatus),
-    comparePart(report,'zcash',()=>zcash(SHOP.zcash),verifyShopZcash),
+    comparePart(report,'status',()=>sale,verifyShopStatus),
+    comparePart(report,'zcash',()=>zec,verifyShopZcash),
+    comparePart(report,'bridge',()=>Promise.all([sale,zec,bridge(SHOP.near)]),verifyShopFees),
   ]);
   return done.every(Boolean);
 }
 
-export function setupShopReceipt({$,rpc,status,zcash=readZcash}) {
+export function setupShopReceipt({$,rpc,status,zcash=readZcash,bridge=readBridge}) {
   const button=$('verify-shop'),result=$('shop-result'),summary=$('shop-summary');
   button.addEventListener('click',async()=>{
     if(button.disabled)return;
@@ -234,13 +276,13 @@ export function setupShopReceipt({$,rpc,status,zcash=readZcash}) {
     result.hidden=false;
     summary.textContent='Reading public records. No wallet access.';
     summary.dataset.outcome='pending';
-    for(const id of ['bnb','status','zcash'])report(id,'pending','Checking…');
+    for(const id of ['bnb','status','zcash','bridge'])report(id,'pending','Checking…');
     button.scrollIntoView({block:'start'});
     let ok=false;
-    try { ok=await checkShop({rpc,status,zcash},report); }
+    try { ok=await checkShop({rpc,status,zcash,bridge},report); }
     finally {
       summary.dataset.outcome=ok?'match':'incomplete';
-      summary.textContent=ok?'Public records match this invoice. 108 seconds between payment and Zcash blocks.':
+      summary.textContent=ok?'Public records match this invoice and its fees. 108 seconds between payment and Zcash blocks.':
         'Check incomplete. Review the rows and retry. A missing response does not mean payment failed.';
       button.disabled=false;
       button.textContent='Check the 2 USDT invoice again';

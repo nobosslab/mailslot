@@ -531,8 +531,8 @@ try {
       ok(`pay, public: refuses ${name} for refunds, asks no quote`, /link this payment to that income/.test(await pg.textContent('#pay-refund-msg')) && qs.length === n && await pg.isHidden('#pay-out'));
     }
     await pg.fill('#ua', ua);
-    // Only the public receipt checks may contact these two. Nothing does it before.
-    const receipts = ['bsc-dataseed.bnbchain.org', 'api.zecblock.com'];
+    // Only the public receipt checks may contact these services. Nothing does it before.
+    const receipts = ['bsc-dataseed.bnbchain.org', 'api.zecblock.com', 'mainnet.api.bridge.nearone.org'];
     ok('public: no receipt lookup before its button is pressed', !receipts.some((h) => hosts.has(h)), [...hosts].join(', '));
     // A visitor presses every button there is, with both wallets installed.
     await pg.fill('#backup', backup); await pg.click('#slot-btn'); await pg.waitForSelector('#slot-out:not([hidden])', { timeout: 15000 });

@@ -67,6 +67,13 @@ try {
         assert.equal(u.searchParams.get('depositAddress'),record.attempt.deposit);
         return reply(f.status);
       }
+      if(u.hostname==='mainnet.api.bridge.nearone.org'&&method==='GET'){
+        assert.equal(record,SHOP);
+        assert.equal(u.pathname,'/api/v4/transfers/transfer');
+        assert.equal(u.search,'?transaction_hash='+SHOP.near);
+        calls.push('bridge');
+        return reply(f.bridge);
+      }
       if(u.hostname==='api.zecblock.com'&&method==='GET'){
         calls.push('zcash');
         assert.equal(u.pathname,'/v1/transactions/'+record.zcash);
@@ -83,6 +90,13 @@ try {
     assert.deepEqual(first,['verify-shop']);
     assert.ok(await pg.$eval('#shop-start',e=>e.getBoundingClientRect().top)>bottom);
     assert.ok(await pg.isVisible('#once-sample'));
+    assert.equal(await pg.innerText('.proof-paths a[href="#receive"]'),'Preview an invoice without a wallet');
+    assert.ok(await pg.evaluate(()=>{
+      const box=id=>document.getElementById(id).getBoundingClientRect();
+      return box('verify-shop').bottom<box('once-sample').top &&
+        box('once-sample').bottom<box('shop-start').top &&
+        box('once-sample').bottom-box('receive').top<innerHeight;
+    }));
     assert.equal(await pg.locator('#verify-shop').isEnabled(),true);
     assert.ok(bottom<=height,width+'px proof ends at '+bottom);
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
@@ -102,17 +116,26 @@ try {
     };
     await checkShop('match');
     assert.deepEqual(calls.splice(0).sort(),['eth_chainId','eth_getTransactionReceipt','eth_getTransactionReceipt',
-      'eth_getBlockByNumber','eth_getBlockByNumber','status','zcash'].sort());
+      'eth_getBlockByNumber','eth_getBlockByNumber','status','zcash','bridge'].sort());
     assert.match(await pg.innerText('#shop-bnb'),/2 USDT.*22 seconds/);
     assert.match(await pg.innerText('#shop-summary'),/108 seconds/);
     const limits = pg.locator('#shop-summary + #shop-limits');
     assert.ok(await limits.isVisible());
-    assert.match(await limits.innerText(),/BNB Chain and 1Click publish the Zcash address.*Only 1Click links the two transactions.*0\.00012000 ZEC gap remains unexplained/);
+    assert.match(await limits.innerText(),/NoirWallet showed 0\.002311 ZEC.*0\.00012000 ZEC.*network fee/);
+    assert.match(await pg.innerText('#shop-result'),/BNB Chain and 1Click publish the Zcash address/);
+    assert.match(await pg.innerText('#shop-bridge'),/251,116.*32,000.*10,000.*22,000.*231,116/);
+    assert.equal(await pg.getAttribute('#shop-bridge','data-outcome'),'match');
     assert.ok(await limits.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
     assert.match(await pg.innerText('#verify .comparison'),/1\.74 USD.*1\.84 USD.*1\.83 USD/);
     assert.match(await pg.innerText('#shop-zcash'),/0\.00231116.*intended destination address.*pool movement alone cannot show who received/);
     assert.match(await pg.innerText('#shop-status'),/0\.00219116/);
     await pg.locator('#verify').screenshot({path:join(shots,'shop-receipt-'+width+'.png')});
+    f.bridge.transfers[0].utxo_meta.relayer_fee='22000';
+    await checkShop('incomplete');
+    assert.equal(await pg.getAttribute('#shop-bridge','data-outcome'),'mismatch');
+    assert.equal(await pg.getAttribute('#shop-zcash','data-outcome'),'match');
+    assert.doesNotMatch(await pg.innerText('#shop-summary'),/records match/);
+    f=sample(SHOP);
     f.last.timestamp='0x0';
     await checkShop('incomplete');
     assert.equal(await pg.getAttribute('#shop-bnb','data-outcome'),'mismatch');

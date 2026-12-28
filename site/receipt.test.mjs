@@ -141,7 +141,7 @@ test('the button clears stale results and cannot start another check mid-read',a
 
 test('the first public proof is the shop invoice, with the older rounding check kept separate',()=>{
   const text=read('index.html');
-  for(const id of ['verify-shop','shop-bnb','shop-status','shop-zcash','shop-result','shop-summary','shop-limits','rounding'])
+  for(const id of ['verify-shop','shop-bnb','shop-status','shop-bridge','shop-zcash','shop-result','shop-summary','shop-limits','rounding'])
     assert.equal(text.split('id="'+id+'"').length,2,id);
   assert.ok(text.indexOf('id="verify-shop"')<text.indexOf('download="mailslot.mjs"'));
   for(const snippet of ['108 seconds','both shop and customer','1.74 USD','1.84 USD','Gas was extra',
@@ -192,15 +192,36 @@ test('an absent or mismatched shop record cannot give a complete result',async()
   };
   const rows={},report=(id,result)=>{rows[id]=result;};
   const api={rpc,zcash:async h=>{assert.equal(h,SHOP.zcash);return f.zec;},
+    bridge:async h=>{assert.equal(h,SHOP.near);return f.bridge;},
     status:async d=>{assert.equal(d,SHOP.attempt.deposit);return f.status;}};
   assert.equal(await checkShop(api,report),true);
-  assert.deepEqual(rows,{bnb:'match',status:'match',zcash:'match'});
+  assert.deepEqual(rows,{bnb:'match',status:'match',zcash:'match',bridge:'match'});
   const fail=async()=>{throw Error('offline');};
-  for(const [name,id] of [['rpc','bnb'],['zcash','zcash'],['status','status']]){
+  for(const [name,id] of [['rpc','bnb'],['zcash','zcash'],['status','status'],['bridge','bridge']]){
     assert.equal(await checkShop({...api,[name]:fail},report),false);
     assert.equal(rows[id],'unavailable');
   }
   f.status.swapDetails.amountOut='0';
   assert.equal(await checkShop(api,report),false);
-  assert.deepEqual(rows,{bnb:'match',status:'mismatch',zcash:'match'});
+  assert.deepEqual(rows,{bnb:'match',status:'mismatch',zcash:'match',bridge:'mismatch'});
+});
+
+test('the 12,000 zats depend on one particular withdrawal, allowance, relay and network fee',async()=>{
+  const {SHOP,verifyShopFees}=await import('./receipt.mjs');
+  const read=f=>verifyShopFees([f.status,f.zec,f.bridge]);
+  assert.match(read(sample(SHOP)),/251,116.*32,000.*10,000.*10,000.*22,000.*231,116/);
+  for(const change of [
+    (f,t)=>t.status='Pending', (f,t)=>t.amount='251117', (f,t)=>t.fee='1', (f,t)=>t.native_fee='1',
+    (f,t)=>t.initialised.transaction_hash=SHOP.verification, (f,t)=>t.verified.transaction_hash=SHOP.near,
+    (f,t)=>t.recipient='zcash:u1other', (f,t)=>t.finalised.transaction_hash='0'.repeat(64),
+    (f,t)=>t.finalised.details.block_height++, (f,t)=>t.utxo_meta.relayer_fee='22000',
+    (f,t)=>t.utxo_meta.protocol_fee='1', (f,t)=>t.utxo_meta.pending_sign_id='0'.repeat(64),
+    (f,t)=>t.msg='bad', (f,t)=>t.msg=JSON.stringify({MaxGasFee:'23000'}),
+    f=>f.status.swapDetails.nearTxHashes=[], f=>f.status.swapDetails.withdrawFee='32001',
+    f=>f.status.quoteResponse.quote.withdrawFee='32001', f=>f.zec.data.feeZat='12000',
+    f=>f.zec.data.valueBalanceIronwoodZat='-219116', f=>f.bridge.transfers.push({}),
+    f=>f.status.quoteResponse.quoteRequest.recipient='u1other', f=>f.status.status='PENDING',
+  ]) {
+    const f=sample(SHOP);change(f,f.bridge.transfers[0]);assert.throws(()=>read(f));
+  }
 });

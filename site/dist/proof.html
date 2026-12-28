@@ -81,7 +81,14 @@
     <div class="status" data-deposit="0x5D9f7eFcD5cdad353782673E4B36b9af280e9881">Live status: loading...</div>
     <h4 id="invoice-amounts">Dec 28 · What the 2 USDT bought</h4>
     <p>At 1Click’s rate of 794.36 USD per ZEC, its report of 0.00219116 ZEC was worth <strong>1.74 USD</strong>. Our wallet showed 0.002311 ZEC, worth <strong>1.84 USD</strong> at that rate. NoirWallet’s own dollar estimate was 1.83 USD.</p>
-    <p class="small">The public pool gained 0.00231116 ZEC. That exceeds the 1Click report by 0.00012000 ZEC. We don’t know why. The pool alone cannot identify our wallet. <a href="index.html#verify">Verify the invoice</a></p>
+    <h4 id="fees">Why the pool gained 0.00012000 ZEC more than the report</h4>
+    <p>One ZEC is 100 million zats. The <a href="https://1click.chaindefuser.com/v0/status?depositAddress=0x5D9f7eFcD5cdad353782673E4B36b9af280e9881" rel="noopener noreferrer">1Click record</a> gives the forward, the last NEAR transaction and the Zcash transaction. <a href="https://mainnet.api.bridge.nearone.org/api/v4/transfers/transfer?transaction_hash=RMj7krmS9NAqEYiJKB4MkcM6j6mkCgFjfi3fD3SeRni" rel="noopener noreferrer">Omni Bridge</a> ties that withdrawal to the same Zcash transaction.</p>
+    <ol class="steps">
+      <li><strong>Reported payout</strong> · 251,116 zats left NEAR. 1Click allowed 32,000 for withdrawal and reported 219,116 zats.</li>
+      <li><strong>Actual charges</strong> · The <a href="https://nearblocks.io/txns/QGUJeuj4BUdP5YYR9Z7tk7CZaB3vkAAf6xX1enN2tyw" rel="noopener noreferrer">bridge settlement</a> records 10,000 zats to the relayer, zero protocol fee and no refund. The <a href="https://api.zecblock.com/v1/transactions/ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec" rel="noopener noreferrer">Zcash transaction</a> used 10,000 of the 22,000 allowed for the network.</li>
+      <li><strong>Shielded pool</strong> · 251,116 − 10,000 − 10,000 = 231,116 zats, or 0.00231116 ZEC. The unused 12,000 zats entered the pool in that payment.</li>
+    </ol>
+    <p class="small">Our shop’s wallet showed 0.002311 ZEC to six decimal places. That is our own observation. BNB Chain and 1Click show the intended address. The public pool movement alone cannot identify the receiving wallet. <a href="index.html#verify">Verify the invoice and fees</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/docs/fees.md" rel="noopener noreferrer">Repeat the arithmetic</a></p>
     <p class="small">Against 2 USDT, the difference was about 0.26 USD by the report or 0.16 USD by the wallet at that rate. Gas was extra. We paid 0.0000046803 BNB for the transfer and 0.0000321061 BNB to forward, excluding funding costs. We kept the page open until the swap finished. Reopening the completed invoice worked. Returning to a pending payment has been tested only in simulation.</p>
   </div>
 
@@ -95,6 +102,7 @@
       <li>The wallet's viewing key, which is in our repository, opens the one shielded output: 0.01006362 ZEC to the wallet's address. A Zcash explorer shows the same amount entering the shielded pool.</li>
     </ol>
     <div class="status" data-deposit="0xEFA90d20f95B607658f6890104e4f3F19CaeB537">Live status: loading...</div>
+    <p class="small" id="fees-24">On <a href="https://mainnet.api.bridge.nearone.org/api/v4/transfers/transfer?transaction_hash=82N1zZHwzNe9MGanu2bQA4VL7ZfC2QbZioHLLe6bhquT" rel="noopener noreferrer">this withdrawal</a> the network fee was 15,000 zats against the same 22,000 cap. This accounts for the extra 7,000 zats, or 0.00007 ZEC. The <a href="https://nearblocks.io/txns/5B41wnDS2Ys3Ne83yUrp1T3VNZXY6CjbiRChRvWKximC" rel="noopener noreferrer">relayer fee</a> was 10,000.</p>
     <p class="small">8.09 USD in, 7.77 USD reported out, 7.82 USD arrived, by 1Click's prices: 0.27 USD gone, 3.3 percent. The swap from Solana that paid the slot is not counted in that.</p>
   </div>
 

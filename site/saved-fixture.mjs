@@ -29,6 +29,18 @@ export function sample(b) {
     status:'confirmed',confirmations:5,hasIronwood:true,ironwoodActions:1,valueBalanceZat:'-1006362',valueBalanceIronwoodZat:'-1006362'}};
   const facts={chain:'0x38',slot:b.slot,paid:mined(false),sent:mined(true),status,zec};
   if(shop) {
+    quoteRequest.recipient='u1example';
+    quote.withdrawFee='32000';
+    Object.assign(status.swapDetails,{withdrawFee:'32000',nearTxHashes:[b.near]});
+    zec.data.feeZat='10000';
+    facts.bridge={transfers:[{
+      origin_chain:'Near',destination_chain:'Zcash',sender:'near:intents.near',token_id:'near:zec.omft.near',
+      recipient:'zcash:u1example',status:'Settled',amount:'251116',fee:'0',native_fee:'0',
+      msg:JSON.stringify({MaxGasFee:'22000'}),initialised:{transaction_hash:b.near},
+      verified:{transaction_hash:b.verification},utxo_winning_tx_hash:b.zcash,
+      finalised:{transaction_hash:b.zcash,details:{block_hash:b.zcashBlockHash,block_height:3722526}},
+      utxo_meta:{chain:'Zcash',pending_sign_id:b.zcash,protocol_fee:'0',relayer_fee:'10000'},
+    }]};
     facts.first={number:number(false),hash:b.paidBlockHash,timestamp:hex(1798416116)};
     facts.last={number:number(true),hash:b.forwardBlockHash,timestamp:hex(1798416138)};
     Object.assign(zec.data,{blockTime:'1798416224',blockHeight:'3722526',

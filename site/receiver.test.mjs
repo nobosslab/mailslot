@@ -109,8 +109,17 @@ try {
   await start();
   for (const width of [360,1280]) {
     const pg = await tab(false,width);
-    assert.match(await pg.innerText('#once-setup'), /Try our example.*No gas or fees/);
-    assert.match(await pg.innerText('#once-intro'), /To try an invoice.*swap fees and BNB gas/);
+    assert.match(await pg.innerText('#once-intro'), /Try our example.*No gas or fees.*example addresses to 1Click/);
+    assert.match(await pg.innerText('#once-setup'), /To receive money.*Node 22.*backup address.*BNB wallet.*swap fees and BNB gas/);
+    assert.ok(await pg.evaluate(()=>{
+      const view=id=>document.getElementById(id).getBoundingClientRect();
+      return view('once-amount').bottom<=view('once-sample').top &&
+        view('once-coin').bottom<=view('once-sample').top &&
+        view('once-sample').bottom<=view('once-setup').top &&
+        view('once-setup').top<view('shop-start').top;
+    }));
+    assert.deepEqual(dry.length,width===360?0:1);
+    await picture(pg,'invoice-preview-'+width);
     await pg.click('#once-sample');
     await pg.waitForSelector('#once-terms');
     assert.match(await pg.innerText('#once-table'), /8\.091354 USDT/);
