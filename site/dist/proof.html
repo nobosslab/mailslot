@@ -58,6 +58,20 @@
     <div class="status" data-deposit="t1cwu14wR8uidPRrBjPgi1dj5ueETX5gXWh" data-way="back">Live status: loading...</div>
     <p class="small">0.19 USD gone, the Zcash network fee counted. No contract of ours is in this direction: for those minutes 1Click held the money. We waited five hours after attempt 5 and took out another amount than what came in. At 23:06 UTC cipherscan.app said "No round-trip detected" about both Zcash transactions, and added that this is no guarantee of privacy.</p>
   </div>
+  <h3 id="attempt-6">Attempt 6, Dec 28, 00:01 UTC: the first invoice through the shop page, 2 USDT</h3>
+  <div class="card">
+    <p>Shop and customer were both us, with two separate wallets.</p>
+    <ol class="steps">
+      <li>We downloaded the published file, checked it (SHA-256 <code class="addr">c6e5526bbb51afa3a928cec11434608d6846d482e0594079414cf92fc95f97fc</code>), ran <code>node mailslot.mjs</code> and saved an invoice for 2 USDT. A NoirWallet account filled both addresses. Slot <a class="addr" href="https://bscscan.com/address/0x793Ca14890fa6AD9f8fbd824757d3c30279B36d6" rel="noopener noreferrer">0x793Ca14890fa6AD9f8fbd824757d3c30279B36d6</a>.</li>
+      <li>Our customer wallet sent exactly 2 USDT to the address in the request: <a href="https://bscscan.com/tx/0x9ff7d36669f08353c9d958dc6e2100fad5648b49d17ce23ad52fff39b2da1012" rel="noopener noreferrer" class="tx">0x9ff7d366...1012</a>.</li>
+      <li>Back on the page, "Check payment and get a quote" took the customer's transaction and showed a fresh minimum. We approved it in NoirWallet, from its ordinary BNB Chain account, 22 seconds after the payment: <a href="https://bscscan.com/tx/0x8df4c7f5dd8b32ecee260cd836ebe42acb39d981268fae384b196831afc9c9a6" rel="noopener noreferrer" class="tx">0x8df4c7f5...c9a6</a>. 642,122 gas, 0.000032 BNB.</li>
+      <li>1Click deposit address <code class="addr">0x5D9f7eFcD5cdad353782673E4B36b9af280e9881</code>. SUCCESS: 0.00219116 ZEC (1.74 USD) reported. Zcash transaction <a href="https://cipherscan.app/tx/ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec" rel="noopener noreferrer" class="tx">ebe7a6a7...52ec</a>, 86 seconds after the forward.</li>
+      <li>NoirWallet then showed 0.002311 ZEC in that account's shielded balance. A Zcash explorer shows 0.00231116 ZEC entering the shielded pool in this transaction.</li>
+    </ol>
+    <div class="status" data-deposit="0x5D9f7eFcD5cdad353782673E4B36b9af280e9881">Live status: loading...</div>
+    <p class="small">2.00 USD in, 1.74 USD reported out, 1.84 USD arrived, by 1Click's prices: 0.26 USD gone by its report. We kept the page open all the time, so this run says nothing about closing it and coming back later. Since this run only texts on the page and in the guide have changed.</p>
+  </div>
+
   <h3 id="attempt-5">Attempt 5, Dec 24, 18:08 UTC: the same slot again, 8.09 USDT</h3>
   <div class="card">
     <p><a href="index.html#verify">Check the exact payment and a wrong amount in your browser</a>. No wallet needed. The public Zcash record shows the pool movement. Confirming our wallet’s note required a separate wallet check.</p>
