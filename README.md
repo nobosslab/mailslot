@@ -8,7 +8,7 @@ An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into
 
 We approved a single forward and left the receiver running. Our customer wallet [paid 5 USDT](https://bscscan.com/tx/0xb2c1cba731f5e9cbf3955420cd9a7ce6d618172b1a24c56836c7f1e2f10eddbb) at 23:47:12 UTC on Dec 28, 2026. **15 seconds later** the receiver [forwarded all 5](https://bscscan.com/tx/0xa501433e24c9bf26f4d942443cf2a507e47d5ef62b66b28cb6e85cb26b1baae6) without another click. [The Zcash transaction](https://cipherscan.app/tx/16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93) entered a block at 23:49:03 UTC, **111 seconds** after payment. These are block times. The 1Click report and wallet sync arrived later.
 
-[Watch the 28-second time-lapse](https://nobosslab.com/mailslot/invoice.mp4) · [Wallet receipt](site/invoice-credit.png) · [Balance](site/invoice-balance.png) · [Step-by-step evidence](https://nobosslab.com/mailslot/proof.html#attempt-7)
+[Watch the 28-second time-lapse](https://nobosslab.com/mailslot/invoice.mp4?v=2) · [Wallet receipt](site/invoice-credit.png) · [Balance](site/invoice-balance.png) · [Step-by-step evidence](https://nobosslab.com/mailslot/proof.html#attempt-7)
 
 1Click reported 0.00573447 ZEC. The network used 7,000 fewer zats than reserved, so the public pool gained 0.00580447 ZEC. [Compare the two Dec 28 withdrawals](docs/fees.md). The shop's synced NoirWallet showed **0.005804 ZEC** and **4.74 USD** at its own rate. Payment and forwarding together cost 0.0000683956 BNB in gas, separate from the swap and any setup costs.
 

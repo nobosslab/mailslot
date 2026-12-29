@@ -20,7 +20,7 @@ The public page cannot sign for you. This flow has [one real-money run](https://
 
 ## Automatic receiver
 
-On Dec 28, 2026 the receiver [forwarded our own 5 USDT](https://nobosslab.com/mailslot/proof.html#attempt-7) on BNB Chain mainnet. The shop approved one watch before the payment. The receiver acted 15 seconds after the payment block without another click. NoirWallet later showed a confirmed 0.005804 ZEC credit. We observed the wallet and the receiver ourselves. [Watch the shop and wallet](https://nobosslab.com/mailslot/invoice.mp4).
+On Dec 28, 2026 the receiver [forwarded our own 5 USDT](https://nobosslab.com/mailslot/proof.html#attempt-7) on BNB Chain mainnet. The shop approved one watch before the payment. The receiver acted 15 seconds after the payment block without another click. NoirWallet later showed a confirmed 0.005804 ZEC credit. We observed the wallet and the receiver ourselves. [Watch the shop and wallet](https://nobosslab.com/mailslot/invoice.mp4?v=2).
 
 The receiver watches a slot on your own computer for an hour. It has a small gas wallet of its own. You can close the browser or turn off your phone. The computer and the receiver program must stay online.
 

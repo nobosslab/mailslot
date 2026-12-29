@@ -236,7 +236,11 @@ test('the 5 USDT automatic invoice is first, with manual and rounding checks sti
     'invoice.mp4','invoice-credit.png','proof.html#attempt-7'])assert.ok(text.includes(snippet),snippet);
   const proof=read('proof.html');
   for(const snippet of ['id="attempt-7"','0.00580447 ZEC','605,447','22,000 − 15,000','822.64 USD',
-    '0.0000637153 BNB','invoice-balance.png','23:49:03 UTC','01:49:03','UTC+2'])assert.ok(proof.includes(snippet),snippet);
+    '0.0000637153 BNB','invoice-balance.png','23:49:03 UTC','We hid the local date'])assert.ok(proof.includes(snippet),snippet);
+  for (const page of [text,proof]) {
+    assert.doesNotMatch(page,/UTC\s*[+−-]\s*\d|\d{2}:\d{2}:\d{2}\s*[+−-]\d{2}:?\d{2}/i);
+    for(const asset of ['invoice.mp4','invoice-credit.png']) assert.ok(page.includes(asset+'?v=2'));
+  }
   assert.ok(!text.includes('has only run with simulated funds'));
 });
 
