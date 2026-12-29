@@ -249,3 +249,17 @@ body.automatic #once-identity { margin: 14px 0 24px; }
   .auto-steps li+li { border-top: 1px solid var(--line); }
   .auto-steps time { padding: 0; font-size: 14px; }
 }
+
+#proceeds, #ten-payments { scroll-margin-block: 14px; }
+#proceeds table, #ten-payments .totals { font-variant-numeric: tabular-nums; }
+#proceeds caption { color: var(--mute); text-align: left; font-size: 14px; padding: 0 0 6px; }
+#proceeds th, #proceeds td { width: auto; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+#proceeds :is(td, th + th) { text-align: right; }
+#proceeds td:last-child { background: var(--card); font-weight: 650; color: var(--ok); }
+#ten-payments { margin-top: 20px; }
+#ten-payments .totals { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; max-width: 430px; }
+#ten-payments .totals dd { text-align: right; margin: 0; font-weight: 600; }
+@media (max-width: 380px) {
+  #proceeds th, #proceeds td { font-size: 14px; padding-inline: 2px; }
+  #ten-payments .totals { font-size: 14px; }
+}

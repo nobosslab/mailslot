@@ -320,7 +320,7 @@ async function liveStatus(box) {
     const badge = el('span', { class: `badge ${String(s.status).toLowerCase()}` }, s.status);
     const lines = [el('p', {}, 'Live status from 1Click: ', badge, s.updatedAt ? ` updated ${utcTime(s.updatedAt)}` : '')];
     if (d.depositedAmountFormatted) lines.push(el('p', {}, `Deposited: ${plain(d.depositedAmountFormatted)} ${coin}`));
-    if (d.amountOutFormatted) lines.push(el('p', {}, `Paid out: ${d.amountOutFormatted} ${out} (${usd(d.amountOutUsd)})`));
+    if (d.amountOutFormatted) lines.push(el('p', {}, `${back ? 'Paid out' : '1Click reported'}: ${d.amountOutFormatted} ${out} (${usd(d.amountOutUsd)})`));
     if (d.refundedAmountFormatted && d.refundedAmountFormatted !== '0') lines.push(el('p', {}, `Refunded: ${plain(d.refundedAmountFormatted)} ${coin}, reason ${d.refundReason || 'not given'}`));
     for (const t of d.destinationChainTxHashes || []) {
       const h = t.hash;
@@ -480,12 +480,12 @@ function showRun() {
   const step = (done, name, text, x) => el('li', done ? {} : { class: 'wait' }, el('strong', {}, name), ` ${done ? text : ''}`, done ? x : '');
   const paid = isTime(r.pay?.at); const sent = f && isTime(f.at); const out = end?.status === 'SUCCESS';
   const rows = [step(paid, 'Paid in', '2 USDT, by our wallet', tx(r.pay?.hash)), step(sent, 'Forwarded', `by ${f?.own ? 'our server' : own && turn && turn === f?.hash ? 'your wallet' : 'another wallet'}, ${sent && paid && secs(f.at - r.pay.at) ? `${secs(f.at - r.pay.at)} s later` : 'in the same second'}`, tx(f?.hash)),
-    step(out, 'Arrived', `${Number(end?.zec) || '?'} ZEC, shielded, in ${out && sent ? secs(end.at - f.at) : 0} s`, /^[0-9a-f]{64}$/.test(end?.zcash) ? link(`https://cipherscan.app/tx/${end.zcash}`, short(end.zcash)) : '')];
+    step(out, '1Click reported', `${Number(end?.zec) || '?'} ZEC, ${out && sent ? secs(end.at - f.at) : 0} s after forwarding`, /^[0-9a-f]{64}$/.test(end?.zcash) ? link(`https://cipherscan.app/tx/${end.zcash}`, short(end.zcash)) : '')];
   const key = JSON.stringify([r.n, paid, f, end, turn]); if ($('live-list').dataset.key !== key) { $('live-list').dataset.key = key; $('live-list').replaceChildren(...rows); }
   const passed = `${secs(now - r.at)} s since it was started. `;
-  $('live-now').textContent = out ? `Done, ${secs(end.at - r.at)} s from the press to the ZEC. ${usd(end.usd)} of 2 arrived, because 1Click's fee for a payout in ZEC is the same for any amount.${r.refused ? ` The contract refused ${Number(r.refused)} ${r.refused > 1 ? 'quotes' : 'quote'} on the way.` : ''}`
+  $('live-now').textContent = out ? `1Click reported success ${secs(end.at - r.at)} s after the start.${Number(end.usd) > 0 ? ' Its estimate was ' + usd(end.usd) + ' for 2 USDT.' : ''} The wallet credit can differ.${r.refused ? ` The contract refused ${Number(r.refused)} ${r.refused > 1 ? 'quotes' : 'quote'} on the way.` : ''}`
     : end ? 'This one took too long. The money is in our slot or with 1Click, and the next payment takes it along.'
-      : passed + (!paid ? 'BNB Chain is taking the payment.' : r.wait === '1click' ? '1Click does not answer. The money waits where it is, and our server keeps asking.' : f?.back ? 'The swap failed and the money comes back into the slot. Then it is forwarded again.' : sent ? '1Click swaps it into ZEC. So far that took between 80 seconds and 4 minutes.'
+      : passed + (!paid ? 'BNB Chain is taking the payment.' : r.wait === '1click' ? '1Click does not answer. The money waits where it is, and our server keeps asking.' : f?.back ? 'The swap failed and the money comes back into the slot. Then it is forwarded again.' : sent ? '1Click swaps it into ZEC. The report can take several minutes.'
         : r.wait === 'hand' ? (canForward(r) ? 'Your turn. After 100 seconds our server does it.' : 'The visitor who started it forwards it with their own wallet.') : r.wait === 'price' ? "The contract refused 1Click's quote: too expensive. Asking for another." : r.wait === 'chain' ? 'Waiting for BNB Chain.' : '1Click signs a quote, the contract checks it.');
   $('live-forward').hidden = !canForward(r);
   const box = $('live-status'); if (end && f && /^0x[0-9a-fA-F]{40}$/.test(f.deposit) && box.dataset.deposit !== f.deposit) { box.dataset.deposit = f.deposit; box.hidden = false; liveStatus(box); }

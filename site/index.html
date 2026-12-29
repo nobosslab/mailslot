@@ -19,8 +19,8 @@
 <meta property="og:image:alt" content="An earlier test sent 8.09 USDT into a BNB Chain address and received shielded ZEC">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
-<link rel="stylesheet" href="style.css?v=auto7">
-<script type="module" src="app.js?v=auto7"></script>
+<link rel="stylesheet" href="style.css?v=amounts10">
+<script type="module" src="app.js?v=amounts10"></script>
 </head>
 <body>
 <header class="wrap">
@@ -59,7 +59,7 @@
     <li><a href="https://cipherscan.app/tx/16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93" rel="noopener noreferrer">Zcash block</a><time datetime="2026-12-28T23:49:03Z">23:49:03 UTC</time></li>
   </ol>
   <p class="small"><strong>Why the two amounts differ.</strong> 1Click reported 0.00573447 ZEC. The network used 7,000 fewer zats than reserved, so 0.00580447 ZEC entered the shielded pool. <a href="proof.html#automatic-amounts">See the arithmetic</a>.</p>
-  <p class="proof-paths"><a href="#receive">Preview an invoice without a wallet</a> · <a href="proof.html#attempt-7">View the transactions</a> · <a href="#rounding">Try the Dec 24 rounding test</a></p>
+  <p class="proof-paths"><a href="#receive">Preview an invoice without a wallet</a> · <a href="proof.html#attempt-7">View the transactions</a> · <a href="#rounding">Try the Dec 24 rounding test</a> · <a href="#proceeds">Compare costs</a> · <a href="#ten-payments">Check ten payments</a></p>
   <details id="manual-invoice">
     <summary>Compare the manual invoice · 2 USDT in 108 seconds</summary>
   <p>Our <a href="https://bscscan.com/tx/0x9ff7d36669f08353c9d958dc6e2100fad5648b49d17ce23ad52fff39b2da1012" rel="noopener noreferrer">payment</a> reached the slot. We <a href="https://bscscan.com/tx/0x8df4c7f5dd8b32ecee260cd836ebe42acb39d981268fae384b196831afc9c9a6" rel="noopener noreferrer">forwarded it</a> 22 seconds later. The <a href="https://cipherscan.app/tx/ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec" rel="noopener noreferrer">Zcash block</a> followed 86 seconds after that.</p>
@@ -182,6 +182,24 @@ node site/serve.mjs --receive</code></pre>
   </details>
 </section>
 
+<section id="proceeds" aria-labelledby="net-title">
+  <p class="kicker">Dec 29, 2026 · USDT to shielded ZEC</p>
+  <h2 id="net-title">What would the shop keep?</h2>
+  <p>We estimated a cost of about 16% on 2 USDT and about 2% on 25 USDT. The withdrawal allowance alone was about 0.26 USD in both cases.</p>
+  <table aria-describedby="estimate-method">
+    <caption>Median of five previews per amount</caption>
+    <thead><tr><th scope="col">Invoice</th><th scope="col">ZEC value</th><th scope="col">After gas</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">2 USDT</th><td>1.73 USD</td><td>1.68 USD</td></tr>
+      <tr><th scope="row">5 USDT</th><td>4.70 USD</td><td>4.66 USD</td></tr>
+      <tr><th scope="row">25 USDT</th><td>24.55 USD</td><td>24.51 USD</td></tr>
+    </tbody>
+  </table>
+  <p id="estimate-method" class="small">1Click estimates around 12:08 UTC, before any payment. We deducted the full forwarding budget of 0.00009 BNB at 463.70 USD per BNB before rounding. Payer gas and setup cost extra. At 100 USDT the estimate was 98.94 USD after gas. That comparison is outside the 2 to 25 USDT invoice range.</p>
+  <p><strong>Prices moved.</strong> Three more previews at 12:30 UTC put the median after gas at 24.43 USD for 25 USDT.</p>
+  <p><a href="#receive">Preview a fresh price</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/docs/fees.md#invoice-estimates" rel="noopener noreferrer">Check the calculation</a></p>
+  <p class="small">The price can change. If someone else forwards first, the contract lets them use a different quote with a lower minimum. Check the sender and your actual wallet credit before delivery.</p>
+</section>
 <section id="paid-example">
   <h2>Rounding test · Dec 24, 2026</h2>
   <p class="label" id="trail-label">Our earlier keeper · Our funds · 97 seconds between blocks</p>
@@ -223,7 +241,7 @@ node site/serve.mjs --receive</code></pre>
 
 <section id="live-demo">
   <h2 id="live-title">Our 2 USDT demo</h2>
-  <p class="small tight" id="mode">We send our money into our own slot. We cover gas unless you forward. Only this demo has a daily limit. Allow two to four minutes.</p>
+  <p class="small tight" id="mode">We send our money into our own slot. We cover gas unless you forward. Only this demo has a daily limit. Allow several minutes. Replay the last payment when new ones are paused.</p>
   <div class="row wraps">
     <button type="button" id="live-btn" disabled>Send 2 real USDT through it now</button>
   </div>
@@ -238,6 +256,17 @@ node site/serve.mjs --receive</code></pre>
     <p class="small">All payments into this slot: <a href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672#tokentxns" rel="noopener noreferrer">BscScan</a>. Our server holds a little BNB for gas and payments into this slot that were signed beforehand. Whoever stole it could still pay only this slot, and the slot only our Zcash address.</p>
   </div>
   <p class="msg err" id="live-msg" aria-live="polite"></p>
+  <div id="ten-payments">
+    <h3>Ten payments, ten different credits</h3>
+    <p>We sent 2 USDT ten times through this demo on Dec 25–29, 2026. All ten shielded notes held more than the swap reports showed. We paid both sides. A button press tells us nothing about the visitor’s identity.</p>
+    <dl class="totals">
+      <dt>1Click reported</dt><dd>0.02138575 ZEC</dd>
+      <dt>Ten notes held</dt><dd>0.02218575 ZEC</dd>
+      <dt>Unused fee allowance</dt><dd>0.00080000 ZEC</dd>
+    </dl>
+    <p class="small">The Zcash network used less than the withdrawal budget. The difference went into the notes. Median time between payment and Zcash blocks was 138.5 seconds, ranging from 91 to 255. A wallet may take longer to confirm a payment.</p>
+    <p><a href="https://github.com/nobosslab/mailslot/blob/main/docs/fees.md#ten-payments" rel="noopener noreferrer">Check each payment with our public demo viewing key</a></p>
+  </div>
 </section>
 
 <section id="recording">

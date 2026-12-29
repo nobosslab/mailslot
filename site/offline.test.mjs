@@ -291,6 +291,9 @@ test('demo progress and receipt survive a refresh without attributing the paymen
   await last.fire('live-btn');
   assert.equal(last.el('live-btn').disabled, false);
   assert.equal(last.el('live-head').textContent, 'Payment 8 · 2026-12-27 23:55:35 UTC');
+  assert.match(last.el('live-list').textContent, /1Click reported.*0[.]002 ZEC, 98 s after forwarding/);
+  assert.match(last.el('live-now').textContent, /success 100 s after the start.*1[.]70 USD.*wallet credit can differ/);
+  assert.doesNotMatch(last.el('live-now').textContent, /arrived|the same for any amount/);
   assert.match(last.el('live-shut').textContent, /2026-12-28 00:25:35 UTC/);
   assert.match(last.el('live-status').textContent, /2026-12-27 23:57:15 UTC/);
   assert.equal(posts, 1);

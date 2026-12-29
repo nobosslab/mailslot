@@ -276,7 +276,7 @@ try {
     step = { ...step, wait: undefined, forwards: [f] }; ok(`${width}px live: forwarded`, await till(/1Click swaps it into ZEC/) && /by our server, 6 s later/.test(await text('#live-list')) && (await page.$$('#live-list a')).length === 2, await text('#live-list'));
     await page.screenshot({ path: `${shots}${width}-live-1.png` });
     const end = { status: 'SUCCESS', at: at + 99e3, zcash: 'f'.repeat(64), zec: '0.00215', usd: 1.72 }; const done = { ...step, end, refused: 1 };
-    door.says = () => ({ open: false, why: 'gap', next: at + 1800e3, last: done }); ok(`${width}px live: arrived`, await till(/Done, 99 s from the press to the ZEC\. 1\.72 USD of 2 arrived/), await text('#live-now'));
+    door.says = () => ({ open: false, why: 'gap', next: at + 1800e3, last: done }); ok(`${width}px live: provider report distinguishes wallet credit`, await till(/1Click reported success 99 s after the start\. Its estimate was 1\.72 USD for 2 USDT\. The wallet credit can differ\./), await text('#live-now'));
     await page.waitForFunction(() => /SUCCESS/.test(document.getElementById('live-status').textContent), null, { timeout: 15000 }).catch(() => {});
     const links = await page.$$eval('#live-list a', (as) => as.map((a) => a.href));
     ok(`${width}px live: three links, 1Click asked by the page itself, the next time is named`, links.join() === [`https://bscscan.com/tx/${TX('d')}`, `https://bscscan.com/tx/${TX('e')}`, `https://cipherscan.app/tx/${'f'.repeat(64)}`].join() && /SUCCESS/.test(await text('#live-status')) && /Check availability again at/.test(await text('#live-shut')) && (await text('#live-btn')) === 'Show the last real payment', (await text('#live-status')).slice(0, 90));

@@ -14,6 +14,8 @@ We approved a single forward and left the receiver running. Our customer wallet 
 
 The browser checks the amounts, transaction links, blocks and fees against four public sources. The time-lapse and our own observations document the unattended forward and private credit. A public pool gain cannot tell you who received money. [This was the receiver build we used](https://github.com/nobosslab/mailslot/tree/de2ae1f0eff3111ae9609e102f03d2db1e5389bb). The older footer visible in the film describes the simulations before this first live automatic invoice.
 
+**[What the shop keeps](docs/fees.md#invoice-estimates).** Our Dec 28 wallet estimates less actual forwarding gas were about 4.71 USD on 5 USDT and 1.82 USD on 2 USDT. In a separate set of Dec 29 previews, the median estimate for a 25 USDT invoice was 24.51 USD after reserving the full gas budget. Three more previews about 22 minutes later put the median at 24.43 USD. Small payments lose more of their value to the withdrawal fee. Payer gas and setup cost extra.
+
 ## [Verify the 2 USDT manual invoice](https://nobosslab.com/mailslot/#verify-shop)
 
 Our customer wallet paid our own shop on BNB Chain mainnet on December 28, 2026. **108 seconds** separate the payment block and the Zcash block. Press **Verify the 2 USDT invoice**. No wallet, download or money needed.
@@ -45,9 +47,13 @@ The contract has no admin key or upgrade path. The backup address can withdraw t
 
 The browser also compares the [1Click report](https://1click.chaindefuser.com/v0/status?depositAddress=0xEFA90d20f95B607658f6890104e4f3F19CaeB537) with the [Zcash transaction](https://api.zecblock.com/v1/transactions/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9). 1Click supplies the link between chains and reports 0.00999362 ZEC. The explorer shows 0.01006362 ZEC entering the shielded pool. Our separate wallet check saw 0.01006362 ZEC. The [settlement records](docs/fees.md) account for the difference of 0.00007 ZEC. The network used 15,000 of the 22,000 zats allowed. Public records alone cannot identify the receiving wallet. The check relies on the nodes and explorer. [Saved public facts and verification](site/receipt.mjs) · [Offline tests](site/receipt.test.mjs).
 
-**[Watch or start a real payment](https://nobosslab.com/mailslot/#live-demo)** without a wallet. The button "Send 2 real USDT through it now" moves 2 USDT of our own money from our wallet into our own slot, and the page shows the payment, the forward and the ZEC as they happen, each with its transaction. You only start it, the money is ours at both ends. One at a time. Visitors can start 4 a day and 15 in all, half an hour apart at least, as long as the money set aside for it lasts. With an ordinary BNB Chain wallet you can also send the forward yourself, for about two cents of gas. How it works and what a thief on that server could do: [Our server](#our-server).
+## [Ten payments through our server](https://nobosslab.com/mailslot/#live-demo)
 
-The first run that, as far as we know, none of us started: December 25, 2026, 20:27 UTC, [2 USDT in](https://bscscan.com/tx/0xa6d2bfc41f897bd397258c975b4074a436b769850872432b9b506937ba70ef5c), 164 seconds later the ZEC. The chain shows the payment, not who pressed the button. It came while a test of the page that [we funded](https://poidh.xyz/base/bounty/1632) was open. From the reports there we repaired: where to get a Zcash address, a warning that came too early, an example that did not say it was ours, a simulated result without the word in its title.
+[Compare all ten swap reports with their shielded notes](docs/fees.md#ten-payments). We paid 2 USDT ten times between Dec 25 and Dec 29. The swap reports total 0.02138575 ZEC. Our published demo viewing key opened notes totaling **0.02218575 ZEC**. The difference comes from the unused network fee allowance. The median time between the BNB payment block and Zcash block was 138.5 seconds. We covered both sides. Button presses cannot establish who used the demo or prove outside sales.
+
+When new payments are paused, choose **Show the last real payment** to replay the public records. When the button says **Send 2 real USDT through it now**, it moves our money from our wallet to our own slot. Visitors can start up to four payments a day and 15 in all, one at a time and at least 30 minutes apart, while funds last. You can also volunteer to forward a payment with a BNB Chain wallet at your expense. [How our server works](#our-server).
+
+Our [paid test](https://poidh.xyz/base/bounty/1632) helped us improve the address instructions, timing of a warning, labels on examples and simulations, and a receipt that said “another visitor” after a reload.
 
 ## Take one payment and go offline
 

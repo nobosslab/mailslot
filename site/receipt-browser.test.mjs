@@ -100,6 +100,18 @@ try {
     assert.equal(await pg.locator('#verify-auto').isEnabled(),true);
     assert.ok(bottom<=height,width+'px proof ends at '+bottom);
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
+    assert.equal(await pg.locator('#proceeds tbody tr').count(),3);
+    assert.deepEqual(await pg.locator('#proceeds tbody td:last-child').allTextContents(),['1.68 USD','4.66 USD','24.51 USD']);
+    assert.match(await pg.innerText('#estimate-method'),/100 USDT.*98[.]94 USD.*outside/);
+    assert.match(await pg.innerText('#proceeds'),/12:30 UTC.*24[.]43 USD/);
+    assert.match(await pg.innerText('#proceeds'),/lower minimum/);
+    assert.deepEqual(await pg.locator('#ten-payments dd').allTextContents(),['0.02138575 ZEC','0.02218575 ZEC','0.00080000 ZEC']);
+    for (const id of ['proceeds','ten-payments']) {
+      assert.equal(await pg.getAttribute('.proof-paths a[href="#'+id+'"]','href'),'#'+id);
+      await pg.locator('#'+id).screenshot({path:join(shots,id+'-'+width+'.png')});
+      assert.ok(await within(),width+'px '+id);
+    }
+    await pg.evaluate(()=>window.scrollTo(0,0));
     await pg.click('a[href="#verify"]');
     assert.deepEqual(calls,[],'no silent lookups');
     await pg.fill('#ua','keep-this');
