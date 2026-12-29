@@ -225,3 +225,53 @@ test('the 12,000 zats depend on one particular withdrawal, allowance, relay and 
     const f=sample(SHOP);change(f,f.bridge.transfers[0]);assert.throws(()=>read(f));
   }
 });
+
+test('the 5 USDT automatic invoice is first, with manual and rounding checks still accessible',()=>{
+  const text=read('index.html');
+  for(const id of ['verify-auto','auto-bnb','auto-status','auto-bridge','auto-zcash','auto-result',
+                   'auto-summary','auto-limits','auto-watch','auto-film','manual-invoice'])
+    assert.equal(text.split('id="'+id+'"').length,2,id);
+  assert.ok(text.indexOf('id="verify-auto"')<text.indexOf('id="verify-shop"'));
+  for(const snippet of ['15 seconds','111 seconds','4.74 USD','0.005804 shielded ZEC','7,000 fewer zats',
+    'invoice.mp4','invoice-credit.png','proof.html#attempt-7'])assert.ok(text.includes(snippet),snippet);
+  const proof=read('proof.html');
+  for(const snippet of ['id="attempt-7"','0.00580447 ZEC','605,447','22,000 − 15,000','822.64 USD',
+    '0.0000637153 BNB','invoice-balance.png','23:49:03 UTC','01:49:03','UTC+2'])assert.ok(proof.includes(snippet),snippet);
+  assert.ok(!text.includes('has only run with simulated funds'));
+});
+
+test('the automatic invoice reconciles both gas charges, the shielded pool and 7,000 unused zats',async()=>{
+  const {AUTO,SHOP,verifyShopBnb,verifyShopStatus,verifyShopZcash,verifyShopFees}=await import('./receipt.mjs');
+  const f=sample(AUTO),g=sample(SHOP);
+  assert.match(verifyShopBnb(f,AUTO),/5 USDT.*23:47:12 UTC.*15 seconds.*0\.0000683956 BNB/);
+  assert.match(verifyShopStatus(f.status,AUTO),/0\.00573447 ZEC.*0\.00567578 ZEC/);
+  assert.match(verifyShopZcash(f.zec,AUTO),/0\.00580447 ZEC.*3,725,944.*23:49:03 UTC/);
+  const verify=h=>verifyShopFees([h.status,h.zec,h.bridge],AUTO);
+  assert.match(verify(f),/605,447.*32,000.*10,000.*15,000.*22,000.*580,447/);
+  assert.equal(Number(f.zec.data.blockTime)-Number(f.first.timestamp),111);
+  assert.equal(Number(f.last.timestamp)-Number(f.first.timestamp),15);
+  for(const key of ['sent','paid','first','last']){
+    assert.throws(()=>verifyShopBnb({...f,[key]:g[key]},AUTO));
+    assert.throws(()=>verifyShopBnb({...g,[key]:f[key]},SHOP));
+  }
+  for(const key of ['status','bridge','zec']){
+    assert.throws(()=>verify({...f,[key]:g[key]}));
+    const r={...g,[key]:f[key]};
+    assert.throws(()=>verifyShopFees([r.status,r.zec,r.bridge],SHOP));
+  }
+  for(const change of [
+    x=>x.status.swapDetails.originChainTxHashes[0].hash=SHOP.hash,
+    x=>x.status.swapDetails.destinationChainTxHashes[0].hash=SHOP.zcash,
+    x=>x.status.quoteResponse.quote.minAmountOut='560765',
+    x=>x.status.swapDetails.amountOut='580447',x=>x.status.swapDetails.refundedAmount='1',
+    x=>x.zec.data.blockTime='1798501744',x=>x.zec.data.feeZat='22000',
+    x=>x.zec.data.valueBalanceIronwoodZat='-573447',x=>x.zec.data.valueBalanceZat='-573447',
+    x=>x.bridge.transfers[0].amount='605448',x=>x.bridge.transfers[0].utxo_meta.relayer_fee='17000',
+    x=>x.bridge.transfers[0].finalised.details.block_height=3722526,
+    x=>{x.status.quoteResponse.quoteRequest.recipient=SHOP.ua;x.bridge.transfers[0].recipient='zcash:'+SHOP.ua},
+  ]) {const x=sample(AUTO);change(x);assert.throws(()=>verify(x))}
+  for(const change of [
+    x=>x.sent.gasUsed='0x9b8e2',x=>x.sent.effectiveGasPrice='0x2faf080',x=>x.last.timestamp='0x0',
+    x=>x.paid.logs[0].removed=true,x=>x.paid.logs[0].data=g.paid.logs[0].data,x=>x.sent.logs.pop(),
+  ]) {const x=sample(AUTO);change(x);assert.throws(()=>verifyShopBnb(x,AUTO))}
+});

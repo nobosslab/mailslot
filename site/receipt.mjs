@@ -155,6 +155,10 @@ export function setupReceipt({$,rpc,slotOf,status,zcash=readZcash}) {
 export const SHOP = Object.freeze({
   coin:'USDT', amount:'2000000000000000000', slot:'0x793ca14890fa6ad9f8fbd824757d3c30279b36d6',
   start:'141884803', // one block before the payment
+  ua:'u14ge5mznr48tz36fhlhcjdn8vdlhy4f2xp872hwua4mfqcflj6qm4tarqq6ga22k0rfcrrk7tjtnj2pffkcqu5vnskwf5c43grtwp6444ymss2uephx7wgg0y9z7dz9haxfqs769yv4du0tfyv3dzveruadlymgna7fcqtpjmrv8wvane',
+  paidBlock:141884804, sentBlock:141884854, paidAt:1798416116, sentAt:1798416138,
+  sentGas:642122, sentPrice:50000000, zecHeight:3722526, zecAt:1798416224,
+  outcome:'219116', gross:'251116', network:'10000', pool:'231116', remainder:'12000',
   paidBlockHash:'0xae68f79bfa7337cefc9cfea9e32a0dba2c4e8fc7cba68ea599262a982eb2b0ba',
   hash:'0x8df4c7f5dd8b32ecee260cd836ebe42acb39d981268fae384b196831afc9c9a6',
   forwardBlockHash:'0xb0619163bd641b13968eb2f482e28a0a3a28c7c2d7dc6f1766612be223aabcd9',
@@ -170,50 +174,87 @@ export const SHOP = Object.freeze({
   verification:'QGUJeuj4BUdP5YYR9Z7tk7CZaB3vkAAf6xX1enN2tyw',
 });
 
-async function readShop(rpc) {
+// Attempt 7, Dec 28, 2026. A second pair of roles played by the Lab.
+// The receiver had permission for one forward. Records establish value, order
+// and timing. Who clicked and who saw the shielded credit are local observations.
+export const AUTO = Object.freeze({
+  coin:'USDT', amount:'5000000000000000000', slot:'0x9cbfA83BF2c75E1BA02453Aa06faB9C92EF49224',
+  start:'142074447',
+  ua:'u1nrk6wnltx6n5a37hqz70crrjzcm7dt0fsv9wz2372pqy4rkeljn2waw0p86jthuz36s7my23wp0waah70qq9effc4dejgkhcxd8w2669jcdgpd9uer5pz3qup49jktan0f4v6vmhrfjpe9l4l733j24jx8saknew773jpl7j4q32rq63',
+  paidBlock:142074448, sentBlock:142074480, paidAt:1798501632, sentAt:1798501647,
+  sentGas:637153, sentPrice:100000000, zecHeight:3725944, zecAt:1798501743,
+  outcome:'573447', gross:'605447', network:'15000', pool:'580447', remainder:'7000',
+  paidBlockHash:'0xef8f15b9a645b7cfd4b6cd8c0abd79f07e75af575d87733a93604a9ee63816e0',
+  hash:'0xa501433e24c9bf26f4d942443cf2a507e47d5ef62b66b28cb6e85cb26b1baae6',
+  forwardBlockHash:'0x1c16aa6b41abbf9a3d18d2e4f8932fe94802762464138f310a5c99dd6fac8af7',
+  gas:'0x745925196178e711B8f6C6E3DF38871851FdFACe',
+  attempt:Object.freeze({
+    paidHash:'0xb2c1cba731f5e9cbf3955420cd9a7ce6d618172b1a24c56836c7f1e2f10eddbb',
+    payer:'0x7b8421aa1c8fc5bdb7200168173cf54be4be8e43',
+    deposit:'0x41DD065997C467152737F308458B977Ca0769A93', quoted:'573312', minimum:'567578',
+  }),
+  zcash:'16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93',
+  zcashBlockHash:'0000000000c58ebf9cbabf15c62d4ed7706a75fe1b403a75b80a95e5e0d43def',
+  near:'AU3KAcA8tUEjLBvNcRYqDNcKkajwy2rQsajr7Qkh62Ef',
+  verification:'Ddy2HAt3ycXXf4rA7VAmk91WinNZL1kAGe5MQJKcbddk',
+});
+
+const utc = seconds=>new Date(seconds*1000).toISOString().slice(11,19)+' UTC';
+const zecAmount = zats=>'0.'+zats.padStart(8,'0')+' ZEC';
+const commas = n=>Number(n).toLocaleString('en-US');
+const label = b=>String(BigInt(b.amount)/10n**18n)+' USDT';
+
+async function readShop(rpc,b) {
   const receipt = h=>rpc('eth_getTransactionReceipt',[h],RECEIPTS);
   const header = n=>rpc('eth_getBlockByNumber',['0x'+n.toString(16),false],RECEIPTS);
   const [chain,paid,sent,first,last] = await Promise.all([rpc('eth_chainId',[],RECEIPTS),
-    receipt(SHOP.attempt.paidHash),receipt(SHOP.hash),header(141884804),header(141884854)]);
+    receipt(b.attempt.paidHash),receipt(b.hash),header(b.paidBlock),header(b.sentBlock)]);
   need(paid && sent && first && last,'Missing receipt or block.');
   return {chain,paid,sent,first,last};
 }
 
-export function verifyShopBnb({chain,paid,sent,first,last}) {
-  const b=SHOP;
+export function verifyShopBnb({chain,paid,sent,first,last},b=SHOP) {
   need(quantity(chain)===56n,'Different BNB network.');
-  for (const [r,h,hash,time] of [[paid,first,b.paidBlockHash,1798416116n],[sent,last,b.forwardBlockHash,1798416138n]]) {
+  for (const [r,h,hash,time] of [[paid,first,b.paidBlockHash,b.paidAt],[sent,last,b.forwardBlockHash,b.sentAt]]) {
     need(same(r?.blockHash,hash) && same(h?.hash,hash) && quantity(h.number)===quantity(r.blockNumber) &&
-      quantity(h.timestamp)===time,'Different BNB block or timestamp.');
+      quantity(h.timestamp)===BigInt(time),'Different BNB block or timestamp.');
   }
   const transfer=payment(paid,b,b.attempt.paidHash,quantity(sent.blockNumber));
-  need(transfer.block===141884804n && same(transfer.payer,b.attempt.payer) &&
+  need(transfer.block===BigInt(b.paidBlock) && same(transfer.payer,b.attempt.payer) &&
     same(paid.from,b.attempt.payer) && same(paid.to,TOKEN.USDT),'Different payer, token or payment block.');
   const out=forwarded(sent,b);
-  need(out.block===141884854n && quantity(sent.gasUsed)===642122n && quantity(sent.effectiveGasPrice)===50000000n &&
-    quantity(paid.gasUsed)===46803n && quantity(paid.effectiveGasPrice)===100000000n,'Different forward block or gas cost.');
-  return '2 USDT paid at 00:01:56 UTC. The slot forwarded all 2 USDT to the recorded deposit 22 seconds later. The two transactions cost 0.0000367864 BNB in gas.';
+  need(out.block===BigInt(b.sentBlock) && quantity(sent.gasUsed)===BigInt(b.sentGas) &&
+    quantity(sent.effectiveGasPrice)===BigInt(b.sentPrice) && quantity(paid.gasUsed)===46803n &&
+    quantity(paid.effectiveGasPrice)===100000000n,'Different forward block or gas cost.');
+  const gas=[paid,sent].reduce((n,r)=>n+quantity(r.gasUsed)*quantity(r.effectiveGasPrice),0n);
+  const fee='0.'+gas.toString().padStart(18,'0').replace(/0+$/,'');
+  return label(b)+' paid at '+utc(b.paidAt)+'. The slot forwarded all '+label(b)+' to the recorded deposit '+
+    (b.sentAt-b.paidAt)+' seconds later. The two transactions cost '+fee+' BNB in gas.';
 }
 
-export function verifyShopStatus(s) {
+export function verifyShopStatus(s,b=SHOP) {
   const r=s?.quoteResponse?.quoteRequest, q=s?.quoteResponse?.quote, tx=s?.swapDetails;
-  const {attempt:a,slot,amount,hash,zcash}=SHOP;
+  const {attempt:a,slot,amount,hash,zcash}=b;
   need(s?.status==='SUCCESS' && r && q && tx && r.dry===false && r.swapType==='EXACT_INPUT',
     'Missing or incomplete 1Click report.');
   need(r.originAsset===ASSET.USDT && r.destinationAsset===ZEC && r.amount===amount && q.amountIn===amount &&
-    same(r.refundTo,slot) && same(q.depositAddress,a.deposit) && q.amountOut===a.quoted && q.minAmountOut===a.minimum &&
-    tx.depositedAmount===amount && tx.amountIn===amount && tx.refundedAmount==='0' && tx.amountOut==='219116' &&
-    Array.isArray(tx.nearTxHashes) && tx.nearTxHashes.at(-1)===SHOP.near &&
+    same(r.refundTo,slot) && r.recipient===b.ua && same(q.depositAddress,a.deposit) && q.amountOut===a.quoted &&
+    q.minAmountOut===a.minimum && tx.depositedAmount===amount && tx.amountIn===amount &&
+    tx.refundedAmount==='0' && tx.amountOut===b.outcome &&
+    Array.isArray(tx.nearTxHashes) && tx.nearTxHashes.at(-1)===b.near &&
     q.withdrawFee==='32000' && tx.withdrawFee===q.withdrawFee &&
     tx.originChainTxHashes?.length===1 && same(tx.originChainTxHashes[0]?.hash,hash) &&
     tx.destinationChainTxHashes?.length===1 && same(tx.destinationChainTxHashes[0]?.hash,zcash),
-    'The swap amount, deposit, quote or transaction link differs.');
-  return '1Click links the forward to this Zcash transaction and reports 0.00219116 ZEC. The slot required at least 0.00214718 ZEC.';
+    'The swap amount, address, quote or transaction link differs.');
+  return '1Click links the forward to this Zcash transaction and reports '+zecAmount(b.outcome)+
+    '. The slot required at least '+zecAmount(a.minimum)+'.';
 }
 
-export function verifyShopZcash(z) {
-  shielded(z,SHOP,'3722526','1798416224','-231116');
-  return 'ZecBlock shows 0.00231116 ZEC entering the shielded pool in block 3,722,526 at 00:03:44 UTC. BNB Chain and 1Click show the intended destination address. The pool movement alone cannot show who received the money.';
+export function verifyShopZcash(z,b=SHOP) {
+  shielded(z,b,String(b.zecHeight),String(b.zecAt),'-'+b.pool);
+  return 'ZecBlock shows '+zecAmount(b.pool)+' entering the shielded pool in block '+
+    commas(b.zecHeight)+' at '+utc(b.zecAt)+'. BNB Chain and 1Click show the intended destination address. '+
+    'The pool movement alone cannot show who received the money.';
 }
 
 async function readBridge(hash) {
@@ -225,51 +266,51 @@ async function readBridge(hash) {
 
 // Compare the same named withdrawal on three public records. Values are in zats.
 // Never use a pool movement alone to conclude which private wallet got paid.
-export function verifyShopFees([status,zec,bridge]) {
-  verifyShopStatus(status);
-  verifyShopZcash(zec);
+export function verifyShopFees([status,zec,bridge],b=SHOP) {
+  verifyShopStatus(status,b);
+  verifyShopZcash(zec,b);
   const a=bridge?.transfers?.[0], meta=a?.utxo_meta, final=a?.finalised;
-  const target=status.quoteResponse.quoteRequest.recipient;
   need(Array.isArray(bridge?.transfers) && bridge.transfers.length===1 && a?.status==='Settled' &&
     a.origin_chain==='Near' && a.destination_chain==='Zcash' && a.sender==='near:intents.near' &&
-    a.token_id==='near:zec.omft.near' && typeof target==='string' && target.startsWith('u1') &&
-    a.recipient==='zcash:'+target && a.initialised?.transaction_hash===SHOP.near &&
-    a.verified?.transaction_hash===SHOP.verification && final?.transaction_hash===SHOP.zcash &&
-    final.details?.block_hash===SHOP.zcashBlockHash && final.details.block_height===3722526 &&
-    a.utxo_winning_tx_hash===SHOP.zcash && meta?.pending_sign_id===SHOP.zcash &&
-    meta.chain==='Zcash', 'Different or missing bridge withdrawal.');
+    a.token_id==='near:zec.omft.near' && a.recipient==='zcash:'+b.ua &&
+    a.initialised?.transaction_hash===b.near && a.verified?.transaction_hash===b.verification &&
+    final?.transaction_hash===b.zcash && final.details?.block_hash===b.zcashBlockHash &&
+    final.details.block_height===b.zecHeight && a.utxo_winning_tx_hash===b.zcash &&
+    meta?.pending_sign_id===b.zcash && meta.chain==='Zcash','Different or missing bridge withdrawal.');
   let cap;
   try { cap=JSON.parse(a.msg).MaxGasFee; } catch {}
-  need(a.amount==='251116' && cap==='22000' && a.fee==='0' && a.native_fee==='0' &&
-    meta.protocol_fee==='0' && meta.relayer_fee==='10000' && zec.data.feeZat==='10000',
+  need(a.amount===b.gross && cap==='22000' && a.fee==='0' && a.native_fee==='0' &&
+    meta.protocol_fee==='0' && meta.relayer_fee==='10000' && zec.data.feeZat===b.network,
     'The withdrawal amount, fee limit or charges differ.');
   const allowance=BigInt(status.swapDetails.withdrawFee), relay=BigInt(meta.relayer_fee);
   const out=BigInt(status.swapDetails.amountOut), gross=BigInt(a.amount), fee=BigInt(zec.data.feeZat);
   const pool=-BigInt(zec.data.valueBalanceZat);
   need(gross-out===allowance && allowance===relay+BigInt(cap) && gross-relay-fee===pool &&
-    pool-out===12000n, 'The public fee records do not balance.');
-  return 'Of 251,116 zats, 1Click allowed 32,000 for withdrawal. The relayer took 10,000. Zcash used 10,000 of its 22,000 cap. The remaining 231,116 zats entered the pool.';
+    pool-out===BigInt(b.remainder), 'The public fee records do not balance.');
+  return 'Of '+commas(gross)+' zats, 1Click allowed 32,000 for withdrawal. The relayer took 10,000. '+
+    'Zcash used '+commas(fee)+' of its 22,000 cap. The remaining '+commas(pool)+' zats entered the pool.';
 }
 
-export async function checkShop({rpc,status,zcash,bridge},report) {
-  const sale=Promise.resolve().then(()=>status(SHOP.attempt.deposit));
-  const zec=Promise.resolve().then(()=>zcash(SHOP.zcash));
+export async function checkShop({rpc,status,zcash,bridge},report,b=SHOP) {
+  const sale=Promise.resolve().then(()=>status(b.attempt.deposit));
+  const zec=Promise.resolve().then(()=>zcash(b.zcash));
   const done=await Promise.all([
-    comparePart(report,'bnb',()=>readShop(rpc),verifyShopBnb),
-    comparePart(report,'status',()=>sale,verifyShopStatus),
-    comparePart(report,'zcash',()=>zec,verifyShopZcash),
-    comparePart(report,'bridge',()=>Promise.all([sale,zec,bridge(SHOP.near)]),verifyShopFees),
+    comparePart(report,'bnb',()=>readShop(rpc,b),r=>verifyShopBnb(r,b)),
+    comparePart(report,'status',()=>sale,r=>verifyShopStatus(r,b)),
+    comparePart(report,'zcash',()=>zec,r=>verifyShopZcash(r,b)),
+    comparePart(report,'bridge',()=>Promise.all([sale,zec,bridge(b.near)]),r=>verifyShopFees(r,b)),
   ]);
   return done.every(Boolean);
 }
 
-export function setupShopReceipt({$,rpc,status,zcash=readZcash,bridge=readBridge}) {
-  const button=$('verify-shop'),result=$('shop-result'),summary=$('shop-summary');
+export function setupShopReceipt({$,rpc,status,zcash=readZcash,bridge=readBridge},b=SHOP) {
+  const name=b===AUTO?'auto':'shop';
+  const button=$('verify-'+name),result=$(name+'-result'),summary=$(name+'-summary');
   button.addEventListener('click',async()=>{
     if(button.disabled)return;
     button.disabled=true;
     const report=(id,outcome,text)=>{
-      const row=$('shop-'+id);
+      const row=$(name+'-'+id);
       row.dataset.outcome=outcome;
       row.textContent=text;
     };
@@ -279,13 +320,14 @@ export function setupShopReceipt({$,rpc,status,zcash=readZcash,bridge=readBridge
     for(const id of ['bnb','status','zcash','bridge'])report(id,'pending','Checking…');
     button.scrollIntoView({block:'start'});
     let ok=false;
-    try { ok=await checkShop({rpc,status,zcash,bridge},report); }
+    try { ok=await checkShop({rpc,status,zcash,bridge},report,b); }
     finally {
       summary.dataset.outcome=ok?'match':'incomplete';
-      summary.textContent=ok?'Public records match this invoice and its fees. 108 seconds between payment and Zcash blocks.':
+      summary.textContent=ok?'Public records match this invoice and its fees. '+(b.zecAt-b.paidAt)+
+        ' seconds between payment and Zcash blocks.':
         'Check incomplete. Review the rows and retry. A missing response does not mean payment failed.';
       button.disabled=false;
-      button.textContent='Check the 2 USDT invoice again';
+      button.textContent='Check the '+label(b)+' invoice again';
     }
   });
 }

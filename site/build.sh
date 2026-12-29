@@ -23,6 +23,8 @@ for (const d of [...dirs].sort()) {
 writeFileSync("site/dist/licenses.txt", out);')
 cp "$here/index.html" "$here/shop.html" "$here/proof.html" "$here/style.css" "$here/card.png" "$here/clip.mp4" "$here/clip.jpg" "$here/dist/"
 node "$here/release.mjs"
+# Hosted evidence. The offline download keeps its existing assets.
+cp "$here/invoice.mp4" "$here/invoice-balance.png" "$here/invoice-credit.png" "$here/dist/"
 node --check "$here/dist/mailslot.mjs"
 rm "$here/dist/app.js.map" "$here/dist/launcher.js.map" "$here/dist/launcher.js"
 chmod 644 "$here"/dist/*

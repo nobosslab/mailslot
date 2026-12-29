@@ -29,7 +29,8 @@
   <p class="lead">Our own slots on BNB Chain mainnet, with real money. The statuses are fetched live from 1Click. All forwards so far were USDT. The payments that visitors start with the button on the first page are not listed here, but <a href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672#tokentxns" rel="noopener noreferrer">on BscScan</a>. USDC and BNB are forwarded by the same code, but so far only in tests and simulations.</p>
   <nav class="toc">
     <a href="index.html">Back to the first page</a>
-    <a href="#attempt-6">2 USDT invoice</a>
+    <a href="#attempt-7">5 USDT automatic invoice</a>
+    <a href="#attempt-6">2 USDT manual invoice</a>
     <a href="#way-back">5 USDT payout</a>
     <a href="#refuses">What the contract refuses</a>
     <a href="#review">The reviews</a>
@@ -51,6 +52,7 @@
     </tbody></table>
       </div>
 
+  <p><a href="#attempt-7"><strong>Latest · 5 USDT automatic invoice</strong></a> · 15 seconds to forward, 111 seconds to the Zcash block. Our wallet showed 4.74 USD in shielded ZEC.</p>
   <div class="comparison">
     <div><h3><a href="#attempt-6">Shop invoice · Dec 28</a></h3>
       <p>Our customer wallet paid our shop 2 USDT. 1Click reported 1.74 USD. NoirWallet showed ZEC worth 1.84 USD at 1Click’s price. Gas was extra.</p>
@@ -68,9 +70,31 @@
     <div class="status" data-deposit="t1cwu14wR8uidPRrBjPgi1dj5ueETX5gXWh" data-way="back">Live status: loading...</div>
     <p class="small">The difference was about 0.19 USD at quote prices, including the Zcash network fee. No contract of ours is in this direction: for those minutes 1Click held the money. We waited about five hours after attempt 5 and took out another amount than what came in. At 23:06 UTC cipherscan.app said "No round-trip detected" about both Zcash transactions, and added that this is no guarantee of privacy.</p>
   </div>
+  <h3 id="attempt-7">Attempt 7 · Dec 28, 23:47 UTC · One automatic invoice for 5 USDT</h3>
+  <div class="card">
+    <p>After we authorized one automatic forward, the receiver needed no further clicks. Our own customer wallet paid our own shop. The payment and Zcash blocks were <strong>111 seconds apart</strong>.</p>
+    <p><a href="index.html#verify">Verify the 5 USDT invoice</a> · <a href="https://nobosslab.com/mailslot/invoice.mp4" rel="noopener noreferrer" target="_blank">28-second time-lapse</a> · <a href="https://nobosslab.com/mailslot/invoice-credit.png" rel="noopener noreferrer" target="_blank">Wallet receipt</a> · <a href="https://nobosslab.com/mailslot/invoice-balance.png" rel="noopener noreferrer" target="_blank">Shielded balance</a></p>
+    <ol class="steps">
+      <li>We checked <a href="https://github.com/nobosslab/mailslot/tree/de2ae1f" rel="noopener noreferrer">the published receiver</a> and ran <code>node mailslot.mjs --receive</code>. The download we used had SHA-256 <code class="addr">9d03a714a05c23e7b5f02b682ffe3ec4e17ba2cffce4deed7ef6382061528781</code>. The quote preview estimated 0.0057221 ZEC. We approved a minimum of 0.00560765 ZEC and at most 0.00009 BNB of forwarding gas.</li>
+      <li>At 23:47:12 UTC, our customer wallet <a href="https://bscscan.com/tx/0xb2c1cba731f5e9cbf3955420cd9a7ce6d618172b1a24c56836c7f1e2f10eddbb" rel="noopener noreferrer">paid exactly 5 USDT</a> to <code class="addr">0x9cbfA83BF2c75E1BA02453Aa06faB9C92EF49224</code>. Block 142,074,448.</li>
+      <li>At 23:47:27 UTC the receiver <a href="https://bscscan.com/tx/0xa501433e24c9bf26f4d942443cf2a507e47d5ef62b66b28cb6e85cb26b1baae6" rel="noopener noreferrer">forwarded all 5 USDT</a> to the 1Click deposit <code class="addr">0x41DD065997C467152737F308458B977Ca0769A93</code>. The signed quote required at least 0.00567578 ZEC. Forwarding used 0.0000637153 BNB. Payment used 0.0000046803 BNB. Block 142,074,480.</li>
+      <li>At 23:49:03 UTC, <a href="https://cipherscan.app/tx/16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93" rel="noopener noreferrer">Zcash transaction <span class="tx">16d2b958…8aa93</span></a> entered block 3,725,944. Our synced shop wallet showed a confirmed shielded receipt of 0.005804 ZEC. Its link matched the full transaction ID. The wallet displays Dec 29 at 01:49:03 in UTC+2.</li>
+    </ol>
+    <div class="status" data-deposit="0x41DD065997C467152737F308458B977Ca0769A93">1Click status loading...</div>
+    <h4 id="automatic-amounts">Where the extra 7,000 zats came from</h4>
+    <p>The <a href="https://1click.chaindefuser.com/v0/status?depositAddress=0x41DD065997C467152737F308458B977Ca0769A93" rel="noopener noreferrer">1Click record</a> reports 573,447 zats. The <a href="https://mainnet.api.bridge.nearone.org/api/v4/transfers/transfer?transaction_hash=AU3KAcA8tUEjLBvNcRYqDNcKkajwy2rQsajr7Qkh62Ef" rel="noopener noreferrer">bridge record</a> starts with 605,447 and reserves 32,000 for the withdrawal.</p>
+    <table><tbody>
+      <tr><th>1Click estimate after fees</th><td>605,447 − 32,000 = 573,447 zats</td></tr>
+      <tr><th>Actual fees</th><td>10,000 to the relayer + 15,000 to the Zcash network = 25,000 zats</td></tr>
+      <tr><th>Shielded pool</th><td>605,447 − 25,000 = 580,447 zats, or 0.00580447 ZEC</td></tr>
+      <tr><th>Unused network budget</th><td>22,000 − 15,000 = 7,000 zats</td></tr>
+    </tbody></table>
+    <p>At 1Click’s price of 822.64 USD per ZEC, its reported amount was worth 4.72 USD and the pool change was worth 4.77 USD. NoirWallet rounded to six decimal places and showed 4.74 USD at its own price. These values reflect this run. They are not a current quote.</p>
+    <p class="small">The film uses timed shop screenshots and two later wallet screens. Our first automatic run still showed the footer from the earlier simulations. The on-chain records can confirm amounts and times. The unattended forward and the wallet credit are our own observations. One successful invoice cannot guarantee delivery or a price.</p>
+  </div>
   <h3 id="attempt-6">Attempt 6, Dec 28, 00:01 UTC: the first invoice through the shop page, 2 USDT</h3>
   <div class="card">
-    <p>We played shop and customer with two separate wallets. <a href="index.html#verify">Verify the 2 USDT invoice in your browser</a>. The payment and Zcash blocks were <strong>108 seconds apart</strong>.</p>
+    <p>We played shop and customer with two separate wallets. <a href="index.html#verify-shop">Verify the 2 USDT invoice in your browser</a>. The payment and Zcash blocks were <strong>108 seconds apart</strong>.</p>
     <ol class="steps">
       <li>We downloaded the published file, checked it (SHA-256 <code class="addr">c6e5526bbb51afa3a928cec11434608d6846d482e0594079414cf92fc95f97fc</code>), ran <code>node mailslot.mjs</code> and saved an invoice for 2 USDT. A NoirWallet account filled both addresses. Slot <a class="addr" href="https://bscscan.com/address/0x793Ca14890fa6AD9f8fbd824757d3c30279B36d6" rel="noopener noreferrer">0x793Ca14890fa6AD9f8fbd824757d3c30279B36d6</a>.</li>
       <li>Our customer wallet sent exactly 2 USDT to the address in the request. The payment block was at 00:01:56 UTC. <a href="https://bscscan.com/tx/0x9ff7d36669f08353c9d958dc6e2100fad5648b49d17ce23ad52fff39b2da1012" rel="noopener noreferrer" class="tx">0x9ff7d366...1012</a>.</li>

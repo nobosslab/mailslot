@@ -12,7 +12,7 @@ import { TOKEN, ASSET, ZEC, same } from './records.mjs';
 import { setupReceiver } from './receiver.js';
 import { setupShop } from './shop.js';
 import { userSaidNo } from './shop-state.mjs';
-import { setupReceipt, setupShopReceipt } from './receipt.mjs';
+import { setupReceipt, setupShopReceipt, AUTO } from './receipt.mjs';
 import { getNoirWallet } from '@noir-wallet/sdk';
 
 const RPC = 'https://bsc-rpc.publicnode.com';
@@ -879,6 +879,37 @@ function init() {
     // When a local receiver is running, keep the invoice and its watch status first.
     if (LOCAL) $('paid-example').before($('verify'));
     setupShopReceipt({ $, rpc, status:readStatus });
+    if ($('verify-auto')) setupShopReceipt({ $, rpc, status:readStatus }, AUTO);
+    const manual = $('manual-invoice');
+    const revealManual = () => {
+      if (manual && ['#verify-shop','#manual-invoice'].includes(location.hash)) manual.open = true;
+    };
+    revealManual();
+    window.addEventListener('hashchange', revealManual);
+    const watch=$('auto-watch'), film=$('auto-film'), movie=$('invoice-movie');
+    // Keep the downloadable receiver self-contained. No media request on page load.
+    if (watch && film && movie && location.origin==='https://nobosslab.com') {
+      watch.setAttribute('aria-controls',film.id);
+      watch.setAttribute('aria-expanded','false');
+      watch.addEventListener('click', event=>{
+        if(event.metaKey || event.shiftKey || event.ctrlKey || event.altKey || event.button!==0) return;
+        event.preventDefault();
+        if (film.hidden) {
+          film.hidden=false;
+          watch.textContent='Close the film';
+          watch.setAttribute('aria-expanded','true');
+          if (!movie.src) movie.src=watch.href;
+          watch.scrollIntoView({block:'start'});
+          movie.play().catch(()=>{ /* The browser may require its own play control. */ });
+        } else {
+          movie.pause();
+          film.hidden=true;
+          watch.textContent='Watch the receipt · 28 s';
+          watch.setAttribute('aria-expanded','false');
+        }
+      });
+      $('verify-auto').addEventListener('click',()=>{ if(!film.hidden) watch.click(); });
+    }
   }
   if ($('verify-receipt')) setupReceipt({ $, rpc, slotOf, status:readStatus });
   if ($('once-help')) {

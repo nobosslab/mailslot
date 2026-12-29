@@ -141,7 +141,8 @@ try {
     assert.match(await pg.innerText('#paid-example'), /8\.091354190617729032 USDT/);
     assert.match(await pg.innerText('#compare'), /rounded.*six decimal places/);
     assert.match(await pg.innerText('#paid-example'), /exceed that invoice and stop it/);
-    assert.match(await pg.innerText('#paid-example'), /simulated funds/);
+    assert.match(await pg.innerText('#paid-example'), /simulated funds.*separate 5 USDT invoice.*mainnet/);
+    assert.match(await pg.innerText('#risk'), /one automatic invoice.*own 5 USDT/);
     assert.equal(await pg.locator('#paid-example a[href="#pay"]').count(), 1);
     await pg.click('#once-help summary');
     await picture(pg,'rehearsal-'+width);

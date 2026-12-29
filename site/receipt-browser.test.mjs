@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAVED, SHOP } from './receipt.mjs';
+import { SAVED, SHOP, AUTO } from './receipt.mjs';
 import { RECEIPTS, FACTORY } from './records.mjs';
 import { sample } from './saved-fixture.mjs';
 
@@ -20,7 +20,7 @@ try {
     const pg=await browser.newPage({viewport:{width,height},colorScheme:width>400?'dark':'light'});
     pg.setDefaultTimeout(7500);
     const calls=[];
-    let f=sample(SHOP),record=SHOP,offline=false,denied=false;
+    let f=sample(AUTO),record=AUTO,offline=false,denied=false;
     await pg.addInitScript(()=>{
       window.requests=[];
       const request=async e=>{window.requests.push(e.method);throw Error('No wallet in this test');};
@@ -50,7 +50,7 @@ try {
         if(u.origin===RECEIPTS){
           if(q.method==='eth_chainId')return answer(f.chain);
           if(q.method==='eth_getBlockByNumber'){
-            assert.equal(record,SHOP);
+            assert.ok(record===SHOP || record===AUTO);
             assert.equal(q.params[1],false);
             assert.ok([f.first.number,f.last.number].includes(q.params[0]));
             return answer(q.params[0]===f.first.number?f.first:f.last);
@@ -68,9 +68,9 @@ try {
         return reply(f.status);
       }
       if(u.hostname==='mainnet.api.bridge.nearone.org'&&method==='GET'){
-        assert.equal(record,SHOP);
+        assert.ok(record===SHOP || record===AUTO);
         assert.equal(u.pathname,'/api/v4/transfers/transfer');
-        assert.equal(u.search,'?transaction_hash='+SHOP.near);
+        assert.equal(u.search,'?transaction_hash='+record.near);
         calls.push('bridge');
         return reply(f.bridge);
       }
@@ -85,25 +85,58 @@ try {
     assert.deepEqual(calls,[]);
     const within=()=>pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
     const first=await pg.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().top<innerHeight).map(e=>e.id));
-    const bottom=await pg.$eval('#verify-shop',e=>e.getBoundingClientRect().bottom);
+    const bottom=await pg.$eval('#verify-auto',e=>e.getBoundingClientRect().bottom);
     assert.ok(await within(),width+'px first screen');
-    assert.deepEqual(first,['verify-shop']);
+    assert.deepEqual(first,['verify-auto']);
     assert.ok(await pg.$eval('#shop-start',e=>e.getBoundingClientRect().top)>bottom);
     assert.ok(await pg.isVisible('#once-sample'));
     assert.equal(await pg.innerText('.proof-paths a[href="#receive"]'),'Preview an invoice without a wallet');
     assert.ok(await pg.evaluate(()=>{
       const box=id=>document.getElementById(id).getBoundingClientRect();
-      return box('verify-shop').bottom<box('once-sample').top &&
+      return box('verify-auto').bottom<box('once-sample').top &&
         box('once-sample').bottom<box('shop-start').top &&
         box('once-sample').bottom-box('receive').top<innerHeight;
     }));
-    assert.equal(await pg.locator('#verify-shop').isEnabled(),true);
+    assert.equal(await pg.locator('#verify-auto').isEnabled(),true);
     assert.ok(bottom<=height,width+'px proof ends at '+bottom);
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
     await pg.click('a[href="#verify"]');
     assert.deepEqual(calls,[],'no silent lookups');
     await pg.fill('#ua','keep-this');
     await pg.fill('#backup','keep-this-too');
+    assert.ok(!await pg.isVisible('#verify-shop'));
+    assert.equal(await pg.locator('#invoice-movie').getAttribute('src'),null);
+    const checkAuto=async expected=>{
+      await pg.click('#verify-auto');
+      await pg.waitForFunction(()=>!document.getElementById('verify-auto').disabled);
+      assert.equal(await pg.getAttribute('#auto-summary','data-outcome'),expected);
+      assert.ok(await pg.isHidden('#shop-result') && await pg.isHidden('#verify-result'));
+      assert.deepEqual(await pg.evaluate(()=>window.requests),[]);
+      assert.equal(await pg.inputValue('#ua'),'keep-this');
+      assert.equal(await pg.inputValue('#backup'),'keep-this-too');
+      assert.ok(await within(),width+'px automatic receipt');
+    };
+    await checkAuto('match');
+    assert.deepEqual(calls.splice(0).sort(),['eth_chainId','eth_getTransactionReceipt','eth_getTransactionReceipt',
+      'eth_getBlockByNumber','eth_getBlockByNumber','status','zcash','bridge'].sort());
+    assert.match(await pg.innerText('#auto-bnb'),/5 USDT.*15 seconds.*0\.0000683956/);
+    assert.match(await pg.innerText('#auto-summary'),/111 seconds/);
+    assert.match(await pg.innerText('#auto-status'),/0\.00573447/);
+    assert.match(await pg.innerText('#auto-zcash'),/0\.00580447.*3,725,944/);
+    assert.match(await pg.innerText('#auto-bridge'),/605,447.*15,000.*580,447/);
+    assert.match(await pg.innerText('#auto-limits'),/cannot establish.*wallet balance/);
+    assert.ok(await pg.locator('#auto-limits').evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
+    await pg.locator('#verify').screenshot({path:join(shots,'auto-receipt-'+width+'.png')});
+    f.status.swapDetails.amountOut='580447';
+    await checkAuto('incomplete');
+    assert.equal(await pg.getAttribute('#auto-status','data-outcome'),'mismatch');
+    assert.equal(await pg.getAttribute('#auto-bridge','data-outcome'),'mismatch');
+    f=sample(AUTO);offline=true;
+    await checkAuto('incomplete');
+    assert.equal(await pg.getAttribute('#auto-zcash','data-outcome'),'unavailable');
+    offline=false;await checkAuto('match');
+    await pg.click('#manual-invoice summary');
+    f=sample(SHOP);record=SHOP;calls.length=0;
     const checkShop=async expected=>{
       await pg.click('#verify-shop');
       await pg.waitForFunction(()=>!document.getElementById('verify-shop').disabled);

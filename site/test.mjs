@@ -153,9 +153,15 @@ try {
     await pr.click('a[href="proof.html"]'); await pr.waitForURL('**/mailslot/proof.html');
     await pr.waitForFunction(() => [...document.querySelectorAll('.status')].every((b) => !b.textContent.includes('loading')), null, { timeout: 20000 });
     const statuses = await pr.$$eval('.status', (bs) => Object.fromEntries(bs.map((b) => [b.dataset.deposit, b.textContent.replace(/\s+/g, ' ').trim()])));
+    const seven = statuses['0x41DD065997C467152737F308458B977Ca0769A93'];
     const six = statuses['0x5D9f7eFcD5cdad353782673E4B36b9af280e9881'];
     const back = statuses['t1cwu14wR8uidPRrBjPgi1dj5ueETX5gXWh'];
     const attempt = (id) => pr.textContent('#' + id + ' + .card');
+    const automatic = await attempt('attempt-7');
+    ok(width+'px automatic invoice, payment through wallet credit',
+      /SUCCESS/.test(seven) && /16d2b958/.test(seven) && /0\.00573447 ZEC/.test(seven) &&
+      /111 seconds/.test(automatic) && /23:47:12 UTC/.test(automatic) && /23:47:27 UTC/.test(automatic) &&
+      /23:49:03 UTC/.test(automatic) && /7,000 zats/.test(automatic) && /4\.74 USD/.test(automatic));
     const [shop, old, payout] = await Promise.all(['attempt-6', 'attempt-4', 'way-back'].map(attempt));
     ok(`${width}px proof: December 28 shop invoice and the earlier 86-second leg keep separate block times`,
       /SUCCESS/.test(six) && /ebe7a6a7/.test(six) && /0\.00219116 ZEC/.test(six)
@@ -257,7 +263,7 @@ try {
       const shown = [...document.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().top < innerHeight);
       return { shown: shown.map(b => b.id), demo: document.getElementById('live-btn').getBoundingClientRect().top };
     });
-    ok(`${width}px live: one read-only receipt above the separate real demo, payer named, no automatic send`, place.shown.join() === 'verify-shop' && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
+    ok(`${width}px live: one read-only receipt above the separate real demo, payer named, no automatic send`, place.shown.join() === 'verify-auto' && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
     await page.screenshot({ path: `${shots}${width}-live-0.png` });
     let step = { ...base }; door.says = (q) => ({ open: false, why: 'busy', run: step, last: lastRun, ...(q.method() === 'POST' ? { code: 202, started: true } : {}) });
     await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
@@ -425,7 +431,7 @@ try {
     const pg = await browser.newPage({ viewport: { width: 402, height: 687 }, deviceScaleFactor: 2, colorScheme: scheme });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     await pg.goto(address, { waitUntil: 'networkidle' });
-    const end = () => pg.$eval(where==='web'?'#verify-shop':'#once-sample', (b) => Math.round(b.getBoundingClientRect().bottom));
+    const end = () => pg.$eval(where==='web'?'#verify-auto':'#once-sample', (b) => Math.round(b.getBoundingClientRect().bottom));
     ok(`phone, ${where}, ${scheme}: the button is in view without scrolling`, (await end()) <= 687, `ends at ${await end()} of 687px`);
     await pg.screenshot({ path: `${shots}402-first-${where}-${scheme}.png` });
     await pg.locator('#clip').scrollIntoViewIfNeeded(); await pg.locator('#clip').screenshot({ path: `${shots}402-clip-${scheme}.png` });
@@ -441,7 +447,7 @@ try {
       for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
         await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
         const first = await pg.evaluate(() => [...document.querySelectorAll('button')].filter(el => el.checkVisibility() && el.getBoundingClientRect().top < innerHeight).map(el => el.id));
-        ok(`first page, ${w}x${h}: shop proof first on screen`, first.join() === 'verify-shop' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
+        ok(`first page, ${w}x${h}: shop proof first on screen`, first.join() === 'verify-auto' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
         await pg.screenshot({ path: `${shots}${w}-first-preview.png` });
       }
     }

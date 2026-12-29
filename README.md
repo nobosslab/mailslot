@@ -2,9 +2,19 @@
 
 An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
 
-**A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. The shop page has carried one real payment, 2 USDT between two wallets of ours on December 28, 2026. The automatic receiver has carried none. If you try them, use a small sum of your own.
+**A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. The shop page has carried one real payment, 2 USDT between two wallets of ours on December 28, 2026. The automatic receiver carried a separate 5 USDT payment the same day. We played both roles in both runs. If you try them, use a small sum of your own.
 
-## [Verify the 2 USDT invoice](https://nobosslab.com/mailslot/#verify)
+## [Verify the 5 USDT automatic invoice](https://nobosslab.com/mailslot/#verify)
+
+We approved a single forward and left the receiver running. Our customer wallet [paid 5 USDT](https://bscscan.com/tx/0xb2c1cba731f5e9cbf3955420cd9a7ce6d618172b1a24c56836c7f1e2f10eddbb) at 23:47:12 UTC on Dec 28, 2026. **15 seconds later** the receiver [forwarded all 5](https://bscscan.com/tx/0xa501433e24c9bf26f4d942443cf2a507e47d5ef62b66b28cb6e85cb26b1baae6) without another click. [The Zcash transaction](https://cipherscan.app/tx/16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93) entered a block at 23:49:03 UTC, **111 seconds** after payment. These are block times. The 1Click report and wallet sync arrived later.
+
+[Watch the 28-second time-lapse](https://nobosslab.com/mailslot/invoice.mp4) · [Wallet receipt](site/invoice-credit.png) · [Balance](site/invoice-balance.png) · [Step-by-step evidence](https://nobosslab.com/mailslot/proof.html#attempt-7)
+
+1Click reported 0.00573447 ZEC. The network used 7,000 fewer zats than reserved, so the public pool gained 0.00580447 ZEC. [Compare the two Dec 28 withdrawals](docs/fees.md). The shop's synced NoirWallet showed **0.005804 ZEC** and **4.74 USD** at its own rate. Payment and forwarding together cost 0.0000683956 BNB in gas, separate from the swap and any setup costs.
+
+The browser checks the amounts, transaction links, blocks and fees against four public sources. The time-lapse and our own observations document the unattended forward and private credit. A public pool gain cannot tell you who received money. [This was the receiver build we used](https://github.com/nobosslab/mailslot/tree/de2ae1f0eff3111ae9609e102f03d2db1e5389bb). The older footer visible in the film describes the simulations before this first live automatic invoice.
+
+## [Verify the 2 USDT manual invoice](https://nobosslab.com/mailslot/#verify-shop)
 
 Our customer wallet paid our own shop on BNB Chain mainnet on December 28, 2026. **108 seconds** separate the payment block and the Zcash block. Press **Verify the 2 USDT invoice**. No wallet, download or money needed.
 
@@ -55,7 +65,7 @@ This page keeps one invoice locally, including addresses and transaction details
 
 The private page computes the slot when you preview. Share **Copy customer request** only once the watch is running. It includes an earlier UTC payment deadline. Keep the program online. If it loses contact, check the terminal. The slot can still receive funds when a watch stops. [Find a missing payment](docs/receiver.md#where-the-payment-is) before doing anything else.
 
-On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. The mainnet receipts below are from earlier runs.
+On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. We later tried one [automatic invoice on mainnet](https://nobosslab.com/mailslot/proof.html#attempt-7), on December 28.
 
 ## See the page on your own computer
 
@@ -74,6 +84,7 @@ Then open http://localhost:8056/mailslot/ and choose **Open my invoice** (`PORT=
 | | |
 | --- | --- |
 | Factory | `0xca1129d38742fa3c7fca4a8ef8d69be74bea05b7` |
+| Dec 28, one automatic invoice | The Lab paid its own shop 5 USDT, forwarded after 15 seconds. The Zcash block followed the payment by 111 seconds. [Read the evidence](https://nobosslab.com/mailslot/proof.html#attempt-7). The [download in the recording](https://github.com/nobosslab/mailslot/blob/de2ae1f0eff3111ae9609e102f03d2db1e5389bb/site/dist/mailslot.sha256.txt) had SHA-256 `9d03a714a05c23e7b5f02b682ffe3ec4e17ba2cffce4deed7ef6382061528781` |
 | Dec 28, the first invoice through the shop page | Shop and customer were both us. Our customer wallet paid 2 USDT into slot `0x793Ca14890fa6AD9f8fbd824757d3c30279B36d6` (`0x9ff7d36669f08353c9d958dc6e2100fad5648b49d17ce23ad52fff39b2da1012`). 22 seconds later the shop approved the forward in NoirWallet from the page (`0x8df4c7f5dd8b32ecee260cd836ebe42acb39d981268fae384b196831afc9c9a6`), 1Click deposit `0x5D9f7eFcD5cdad353782673E4B36b9af280e9881`, SUCCESS, Zcash tx `ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec` 86 seconds after the forward. 1Click reported 0.00219116 ZEC, the shielded pool gained 0.00231116 ZEC and NoirWallet showed 0.002311 ZEC. See [the comparison](https://nobosslab.com/mailslot/proof.html#attempt-6) above. The page came from the released file with SHA-256 `c6e5526bbb51afa3a928cec11434608d6846d482e0594079414cf92fc95f97fc` |
 | Dec 25, the first one started by the button's server | Our wallet `0xf7154aD25Bb47B2140c7d0d28AB9a62599a60335` paid 2 USDT into slot `0x228Ad8306884C4fE019DcAb68827F283B8909672` (`0xc6428d498567e53f4e3717771de1d1c98cc7795f294b226d86e6adfd2fe1368a`). 2 seconds later the server forwarded it (`0xadfb82f772dd9d55b6d1d1a8ae58b0590483f4e8741d6fd3262cd76625782cb4`), Zcash tx `8b7dfe637d0b4ffc2f2a75d234b90de98c8942d68a64eb2f68d699e7c3be6bcf` 220 seconds after the forward, 0.00222493 ZEC by the wallet's viewing key. 0.27 USD of 2 gone. The later ones: [all payments into this slot](https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672#tokentxns) |
 | Dec 24, the way back | In a separate test, our NoirWallet sent 0.00641615 ZEC from its shielded balance to 1Click's address `t1cwu14wR8uidPRrBjPgi1dj5ueETX5gXWh` (Zcash tx `ae53f5b784bbf6334303dc2cd8e98da19f796351c2d7423977284afc4cf5b289`). The Zcash network fee was 0.000036 ZEC. A BNB Chain block 135 seconds after the Zcash block records exactly 5 USDT paid to a new address of ours (`0xd445b43701a8970abc5e7aba6b0d4910e9c159e2329fc7151d1564328cebaeca`) |
