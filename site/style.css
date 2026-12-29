@@ -191,7 +191,7 @@ body.automatic #once-identity { margin: 14px 0 24px; }
 #once-tracking button { min-height: 44px; }
 #once-funds:empty { display: none; }
 /* The public receipt check and the independent rounding example. */
-#verify, #rounding, #verify-auto, #verify-shop, #verify-receipt { scroll-margin-block: 16px; }
+#verify, #rounding, #verify-outside, #verify-auto, #verify-shop, #verify-receipt { scroll-margin-block: 16px; }
 #verify { border-block: 1px solid var(--line); padding-block: 18px; }
 #verify h2 { font-size: clamp(22px,4vw,27px); letter-spacing: -.025em; line-height: 1.18; margin: 4px 0 10px; text-wrap: balance; }
 #verify p { margin: 6px 0; }
@@ -203,20 +203,20 @@ body.automatic #once-identity { margin: 14px 0 24px; }
 .comparison h3, #rounding h3 { margin-top: 0; }
 .comparison h3 { font-size: 16px; line-height: 1.25; margin-bottom: 4px; }
 .comparison p, #verify .comparison p { font-size: 15px; line-height: 1.45; margin: 0; }
-#verify-auto, #verify-shop, #verify-receipt { min-height: 46px; margin: 6px 0 2px; max-width: 100%; }
-#verify-auto:focus-visible, #verify-shop:focus-visible, #verify-receipt:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
-#verify-result, #auto-result, #shop-result { overflow-wrap: anywhere; }
-#auto-limits, #shop-limits { font-size: 15px; line-height: 1.45; color: var(--fg); }
-#auto-result, #shop-result { background: var(--card); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
-:is(#verify-result,#auto-result,#shop-result) dt { font-weight: 650; margin-top: 12px; }
-:is(#verify-result,#auto-result,#shop-result) dd { margin: 2px 0; }
-:is(#verify-result,#auto-result,#shop-result) [data-outcome="match"] { color: var(--ok); }
-:is(#verify-result,#auto-result,#shop-result) [data-outcome="mismatch"] { color: var(--err); }
-:is(#verify-result,#auto-result,#shop-result) [data-outcome="rejected"], :is(#verify-result,#auto-result,#shop-result) [data-outcome="unavailable"] { color: var(--warn); }
+#verify-outside, #verify-auto, #verify-shop, #verify-receipt { min-height: 46px; margin: 6px 0 2px; max-width: 100%; }
+#verify-outside:focus-visible, #verify-auto:focus-visible, #verify-shop:focus-visible, #verify-receipt:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+#verify-result, #outside-result, #auto-result, #shop-result { overflow-wrap: anywhere; }
+#outside-limits, #auto-limits, #shop-limits { font-size: 15px; line-height: 1.45; color: var(--fg); }
+#outside-result, #auto-result, #shop-result { background: var(--card); padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; margin: 12px 0; }
+:is(#verify-result,#outside-result,#auto-result,#shop-result) dt { font-weight: 650; margin-top: 12px; }
+:is(#verify-result,#outside-result,#auto-result,#shop-result) dd { margin: 2px 0; }
+:is(#verify-result,#outside-result,#auto-result,#shop-result) [data-outcome="match"] { color: var(--ok); }
+:is(#verify-result,#outside-result,#auto-result,#shop-result) [data-outcome="mismatch"] { color: var(--err); }
+:is(#verify-result,#outside-result,#auto-result,#shop-result) [data-outcome="rejected"], :is(#verify-result,#outside-result,#auto-result,#shop-result) [data-outcome="unavailable"] { color: var(--warn); }
 #verify-summary[data-outcome="match"], #shop-summary[data-outcome="match"] { border-color: var(--ok); }
 @media (max-width:560px) {
   #verify { padding-block: 14px; }
-  #verify-auto, #verify-shop, #verify-receipt { width: 100%; padding-inline: 8px; }
+  #verify-outside, #verify-auto, #verify-shop, #verify-receipt { width: 100%; padding-inline: 8px; }
   .comparison { grid-template-columns: 1fr; gap: 8px; margin-block: 12px; }
   .comparison > div { padding: 10px 12px; }
 }
@@ -263,3 +263,7 @@ body.automatic #once-identity { margin: 14px 0 24px; }
   #proceeds th, #proceeds td { font-size: 14px; padding-inline: 2px; }
   #ten-payments .totals { font-size: 14px; }
 }
+
+#report { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); scroll-margin-block: 14px; }
+#report .auto-actions a { font-size: 15px; font-weight: 650; padding-block: 6px; }
+#outside-summary[data-outcome="match"] { border-color: var(--ok); }

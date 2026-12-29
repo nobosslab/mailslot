@@ -12,7 +12,7 @@ import { TOKEN, ASSET, ZEC, same } from './records.mjs';
 import { setupReceiver } from './receiver.js';
 import { setupShop } from './shop.js';
 import { userSaidNo } from './shop-state.mjs';
-import { setupReceipt, setupShopReceipt, AUTO } from './receipt.mjs';
+import { setupReceipt, setupShopReceipt, AUTO, OUTSIDE } from './receipt.mjs';
 import { getNoirWallet } from '@noir-wallet/sdk';
 
 const RPC = 'https://bsc-rpc.publicnode.com';
@@ -880,6 +880,7 @@ function init() {
     if (LOCAL) $('paid-example').before($('verify'));
     setupShopReceipt({ $, rpc, status:readStatus });
     if ($('verify-auto')) setupShopReceipt({ $, rpc, status:readStatus }, AUTO);
+    if ($('verify-outside')) setupShopReceipt({ $, rpc, status:readStatus }, OUTSIDE);
     const manual = $('manual-invoice');
     const revealManual = () => {
       if (manual && ['#verify-shop','#manual-invoice'].includes(location.hash)) manual.open = true;

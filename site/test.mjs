@@ -157,6 +157,13 @@ try {
     const six = statuses['0x5D9f7eFcD5cdad353782673E4B36b9af280e9881'];
     const back = statuses['t1cwu14wR8uidPRrBjPgi1dj5ueETX5gXWh'];
     const attempt = (id) => pr.textContent('#' + id + ' + .card');
+    const boughtReport = await attempt('attempt-8');
+    const eight = statuses['0x7Ef5e9807a268B6C1a7f680750B4D7c047d936fA'];
+    ok(width+'px purchase from a second shop, separate public amounts and seller statement',
+      /SUCCESS/.test(eight) && eight.includes('030e5dab') && eight.includes('0.00204465 ZEC') &&
+      ['15:00:12 UTC', '15:00:29 UTC', '15:01:51 UTC', '99 seconds apart', '0.00204465 ZEC', '204,465 zats',
+        '211,465 zats', '1.69 USD after forwarding', 'no viewing key', 'one invited trial'].every(t=>boughtReport.includes(t)) &&
+      await pr.getAttribute('#attempt-8 + .card a[href="index.html#report"]', 'href')==='index.html#report');
     const automatic = await attempt('attempt-7');
     ok(width+'px automatic invoice, payment through wallet credit',
       /SUCCESS/.test(seven) && /16d2b958/.test(seven) && /0\.00573447 ZEC/.test(seven) &&

@@ -6,7 +6,7 @@ export function sample(b) {
   const auto = b.amount==='5000000000000000000';
   const shop = auto || b.amount==='2000000000000000000';
   const hex=n=>'0x'+n.toString(16);
-  const number=sent=>hex(auto?(sent?142074480:142074448):shop?(sent?141884854:141884804):(sent?141262068:141262038));
+  const number=sent=>hex(b.uaSha256?(sent?b.sentBlock:b.paidBlock):auto?(sent?142074480:142074448):shop?(sent?141884854:141884804):(sent?141262068:141262038));
   const word = n => BigInt(n).toString(16).padStart(64,'0');
   const topic = n => '0x'+word(n);
   const mined = (forward) => {
@@ -46,6 +46,18 @@ export function sample(b) {
     Object.assign(zec.data,auto?{blockTime:'1798501743',blockHeight:'3725944',
       valueBalanceZat:'-580447',valueBalanceIronwoodZat:'-580447'}:{blockTime:'1798416224',blockHeight:'3722526',
       valueBalanceZat:'-231116',valueBalanceIronwoodZat:'-231116'});
+  }
+  if(b.uaSha256) {
+    Object.assign(facts.paid,{gasUsed:hex(b.paidGas),effectiveGasPrice:hex(b.paidPrice)});
+    Object.assign(facts.sent,{gasUsed:hex(b.sentGas),effectiveGasPrice:hex(b.sentPrice)});
+    facts.first.timestamp=hex(b.paidAt);
+    facts.last.timestamp=hex(b.sentAt);
+    facts.status.swapDetails.amountOut=b.outcome;
+    const withdrawal=facts.bridge.transfers[0];
+    withdrawal.amount=b.gross;
+    withdrawal.finalised.details.block_height=b.zecHeight;
+    Object.assign(zec.data,{blockTime:String(b.zecAt),blockHeight:String(b.zecHeight),feeZat:b.network,
+      valueBalanceZat:'-'+b.pool,valueBalanceIronwoodZat:'-'+b.pool});
   }
   return facts;
 }

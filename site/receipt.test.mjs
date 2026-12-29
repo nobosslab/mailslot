@@ -279,3 +279,45 @@ test('the automatic invoice reconciles both gas charges, the shielded pool and 7
     x=>x.paid.logs[0].removed=true,x=>x.paid.logs[0].data=g.paid.logs[0].data,x=>x.sent.logs.pop(),
   ]) {const x=sample(AUTO);change(x);assert.throws(()=>verifyShopBnb(x,AUTO))}
 });
+
+test('the two Dec 28 payment fees stay exact and a different fee requires its own record',async()=>{
+  const {SHOP,AUTO,verifyShopBnb}=await import('./receipt.mjs');
+  for (const b of [SHOP,AUTO]) {
+    const f=sample(b);
+    assert.deepEqual([b.paidGas,b.paidPrice],[46803,100000000]);
+    f.paid.effectiveGasPrice='0x2faf080';
+    assert.throws(()=>verifyShopBnb(f,b));
+    assert.match(verifyShopBnb(f,{...b,paidPrice:50000000}),/BNB in gas/);
+    f.paid.gasUsed='0xb6d4';
+    assert.throws(()=>verifyShopBnb(f,{...b,paidPrice:50000000}));
+  }
+});
+
+test('the swap and withdrawal must both name the address committed to by the saved digest',async()=>{
+  const {SHOP,AUTO,checkShop}=await import('./receipt.mjs');
+  const {createHash}=await import('node:crypto');
+  const {ua,...record}=SHOP;
+  const b={...record,uaSha256:createHash('sha256').update(ua).digest('hex')};
+  const f=sample(SHOP);
+  const api={
+    rpc:async (method,params)=>{
+      if(method==='eth_chainId')return f.chain;
+      if(method==='eth_getTransactionReceipt')return params[0]===b.hash?f.sent:f.paid;
+      if(method==='eth_getBlockByNumber')return params[0]===f.first.number?f.first:f.last;
+      throw Error('unexpected method');
+    },
+    status:async()=>f.status, zcash:async()=>f.zec, bridge:async()=>f.bridge
+  };
+  const state={};
+  const run=()=>checkShop(api,(key,result)=>{state[key]=result;},b);
+  assert.equal(await run(),true);
+  f.bridge.transfers[0].recipient='zcash:'+AUTO.ua;
+  assert.equal(await run(),false);
+  assert.equal(state.status,'match');assert.equal(state.bridge,'mismatch');
+  f.status.quoteResponse.quoteRequest.recipient=AUTO.ua;
+  assert.equal(await run(),false);
+  assert.equal(state.status,'mismatch');assert.equal(state.bridge,'mismatch');
+  delete f.status.quoteResponse.quoteRequest.recipient;
+  assert.equal(await run(),false);
+  assert.equal(state.status,'mismatch');
+});

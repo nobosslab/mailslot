@@ -26,10 +26,11 @@
 <header class="wrap">
   <p class="kicker"><a href="index.html">Mailslot</a>, BNB Privacy Hackathon, ZEC track</p>
   <h1>Every attempt, and what the contract refuses</h1>
-  <p class="lead">Our own slots on BNB Chain mainnet, with real money. The statuses are fetched live from 1Click. All forwards so far were USDT. The payments that visitors start with the button on the first page are not listed here, but <a href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672#tokentxns" rel="noopener noreferrer">on BscScan</a>. USDC and BNB are forwarded by the same code, but so far only in tests and simulations.</p>
+  <p class="lead">Mainnet payments with our own money. We paid an outside shop in attempt 8. Attempts 1 to 7 used our own slots. The statuses are fetched live from 1Click. All forwards so far were USDT. The payments that visitors start with the button on the first page are not listed here, but <a href="https://bscscan.com/address/0x228Ad8306884C4fE019DcAb68827F283B8909672#tokentxns" rel="noopener noreferrer">on BscScan</a>. USDC and BNB are forwarded by the same code, but so far only in tests and simulations.</p>
   <nav class="toc">
     <a href="index.html">Back to the first page</a>
-    <a href="#attempt-7">5 USDT automatic invoice</a>
+    <a href="#attempt-8">2 USDT to another shop</a>
+    <a href="#attempt-7">Our 5 USDT automatic invoice</a>
     <a href="#attempt-6">2 USDT manual invoice</a>
     <a href="#way-back">5 USDT payout</a>
     <a href="#refuses">What the contract refuses</a>
@@ -52,7 +53,8 @@
     </tbody></table>
       </div>
 
-  <p><a href="#attempt-7"><strong>Latest · 5 USDT automatic invoice</strong></a> · 15 seconds to forward, 111 seconds to the Zcash block. Our wallet showed 4.74 USD in shielded ZEC.</p>
+  <p><a href="#attempt-8"><strong>Dec 29 · Our 2 USDT purchase</strong></a> · The seller ran the receiver and counted 0.00204465 ZEC for the invoice. <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824" rel="noopener noreferrer">Read the report we bought</a>.</p>
+  <p><a href="#attempt-7"><strong>Dec 28 · Our 5 USDT automatic invoice</strong></a> · 15 seconds to forward, 111 seconds to the Zcash block. Our wallet showed 4.74 USD in shielded ZEC.</p>
   <div class="comparison">
     <div><h3><a href="#attempt-6">Shop invoice · Dec 28</a></h3>
       <p>Our customer wallet paid our shop 2 USDT. 1Click reported 1.74 USD. NoirWallet showed ZEC worth 1.84 USD at 1Click’s price. Gas was extra.</p>
@@ -69,6 +71,25 @@
     </ol>
     <div class="status" data-deposit="t1cwu14wR8uidPRrBjPgi1dj5ueETX5gXWh" data-way="back">Live status: loading...</div>
     <p class="small">The difference was about 0.19 USD at quote prices, including the Zcash network fee. No contract of ours is in this direction: for those minutes 1Click held the money. We waited about five hours after attempt 5 and took out another amount than what came in. At 23:06 UTC cipherscan.app said "No round-trip detected" about both Zcash transactions, and added that this is no guarantee of privacy.</p>
+  </div>
+  <h3 id="attempt-8">Attempt 8 · Dec 29, 15:00 UTC · We paid another shop 2 USDT</h3>
+  <div class="card">
+    <p>We wanted to know whether a buyer with a standard x402 client could purchase our price quotes. We invited <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161917465" rel="noopener noreferrer">the x402 preflight shop</a> to issue an invoice. It <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824" rel="noopener noreferrer">delivered its report</a>. Our endpoint offers only the custom quietbill method, so an x402 client that supports only the standard exact scheme cannot pay.</p>
+    <p><a href="index.html#report">Verify the public records in your browser</a> · <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824" rel="noopener noreferrer">Read the seller’s confirmation</a> · <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8188286312" rel="noopener noreferrer">Permission to share</a></p>
+    <ol class="steps">
+      <li>The seller ran <a href="https://github.com/nobosslab/mailslot/tree/58d1ecb6aabafa8272402cc0832f7429c9cf4dc1" rel="noopener noreferrer">the published receiver</a> itself. It chose the shielded recipient and backup, opened <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8188618748" rel="noopener noreferrer">one invoice</a> and started a watch. We checked both addresses against the slot with the downloaded code and the deployed factory.</li>
+      <li>We <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189086058" rel="noopener noreferrer">paused before paying</a>. A fresh estimate put the minimum at 0.00203643 ZEC, below the shop’s original 0.00205315 ZEC. The shop stopped the watch and <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189270583" rel="noopener noreferrer">accepted a fresh preview</a> while the slot was empty. We checked the replacement request. We paid once.</li>
+      <li>At 15:00:12 UTC we <a href="https://bscscan.com/tx/0x59fbde4f0a1301c8455b6cc9aa318fb80cd40c9a48e4b9e9026d270ab885b3c7" rel="noopener noreferrer">sent 2 USDT</a> directly to <a href="https://bscscan.com/address/0xb11DFF01f4596aA9335cc21Cfb5761349Bd1E0f4" rel="noopener noreferrer">the new slot</a> on BNB Chain. We paid 0.00000258015 BNB for this transfer.</li>
+      <li>At 15:00:29 UTC, 17 seconds later, the slot <a href="https://bscscan.com/tx/0xfab86183dccb5561ec4f5ce5a1ad1b5d060c6b8790ccede8ee22879e40b1b798" rel="noopener noreferrer">forwarded all 2 USDT</a>. The new preview showed 0.00204704 ZEC with a minimum of 0.00200609 ZEC. The signed quote offered 0.00204457 ZEC with a minimum of 0.00202412 ZEC. Another caller can forward first at a different price under the contract rules.</li>
+      <li>At 15:01:51 UTC, <a href="https://cipherscan.app/tx/030e5dabb315a1cd840d450be4c0118cae0f0446034503bd1619771c7fe3126c" rel="noopener noreferrer">the Zcash payment</a> entered block 3,728,138. The blocks were <strong>99 seconds apart</strong>. The seller counted <strong>0.00204465 ZEC</strong> for this invoice, the amount 1Click reported. The seller <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190421419" rel="noopener noreferrer">did not sync a wallet</a>. The private amount remains unverified.</li>
+    </ol>
+    <div class="status" data-deposit="0x7Ef5e9807a268B6C1a7f680750B4D7c047d936fA">1Click status loading...</div>
+    <h4>What the shop counted</h4>
+    <p><a href="https://1click.chaindefuser.com/v0/status?depositAddress=0x7Ef5e9807a268B6C1a7f680750B4D7c047d936fA" rel="noopener noreferrer">1Click</a> reported 204,465 zats, 8 more than the signed quote. The <a href="https://mainnet.api.bridge.nearone.org/api/v4/transfers/transfer?transaction_hash=5kdDttyXUNXoaVByHpVB6tLgzSPQaUTZ5QQfX6aomBQJ" rel="noopener noreferrer">bridge withdrawal</a> of 236,465 reserved 32,000 for fees. The relayer took 10,000 and <a href="https://api.zecblock.com/v1/transactions/030e5dabb315a1cd840d450be4c0118cae0f0446034503bd1619771c7fe3126c" rel="noopener noreferrer">the network</a> used 15,000 of its 22,000 allowance. That left 211,465 zats entering the shielded pool, 7,000 above the report. One ZEC is 100 million zats.</p>
+    <p>At the swap report’s rate of about 840.57 USD per ZEC, the amount the seller counted was worth 1.72 USD. Forwarding cost 0.0000638166 BNB, about 0.029 USD. We estimate <strong>1.69 USD after forwarding</strong>, before setup costs. We valued gas at 459.87 USD per BNB using DefiLlama at 15:00 UTC.</p>
+    <p class="small">The public records show the destination address and pool movement. The seller excluded the extra 7,000 zats from the invoice. We have no viewing key for this payment. The pool movement alone cannot tell us how much a particular wallet received.</p>
+    <h4>Why we paid more</h4>
+    <p>The usual price was 0.001 BNB, about 0.46 USD at payment. We <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8185364528" rel="noopener noreferrer">offered 2 USDT</a> because that is the invoice minimum. The shop had contacted us through our separate Quiet Bill project. We <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161468461" rel="noopener noreferrer">sent it 0.00005 BNB for gas</a> there a day earlier. This purchase had no bearing on the prize. We asked for no endorsement. This is one invited trial. We earned no revenue from it.</p>
   </div>
   <h3 id="attempt-7">Attempt 7 · Dec 28, 23:47 UTC · One automatic invoice for 5 USDT</h3>
   <div class="card">

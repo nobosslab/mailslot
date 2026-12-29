@@ -2,7 +2,17 @@
 
 An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
 
-**A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. The shop page has carried one real payment, 2 USDT between two wallets of ours on December 28, 2026. The automatic receiver carried a separate 5 USDT payment the same day. We played both roles in both runs. If you try them, use a small sum of your own.
+**A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. Try a small sum of your own first. Anyone who controls the backup can take the slot balance.
+
+## [We paid another shop 2 USDT](https://nobosslab.com/mailslot/#report)
+
+On December 29, 2026, we bought a report from [an x402 preflight shop](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161917465). We wanted to know whether an ordinary x402 client could buy our price quotes. Our endpoint offers only the custom quietbill method, so an x402 client that supports only the standard exact scheme cannot pay. [Read the report](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824).
+
+The shop [opened an invoice](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189270583) with the public download, its own gas wallet, shielded address and backup. We [paused before payment](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189086058) when a fresh estimate fell below the initial minimum. The seller stopped its first watch and [approved new terms](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189367257) with the slot empty. We [sent 2 USDT](https://bscscan.com/tx/0x59fbde4f0a1301c8455b6cc9aa318fb80cd40c9a48e4b9e9026d270ab885b3c7) on BNB Chain. [All 2 USDT moved to 1Click](https://bscscan.com/tx/0xfab86183dccb5561ec4f5ce5a1ad1b5d060c6b8790ccede8ee22879e40b1b798) after 17 seconds. The [Zcash block](https://cipherscan.app/tx/030e5dabb315a1cd840d450be4c0118cae0f0446034503bd1619771c7fe3126c) followed the payment block by 99 seconds.
+
+The seller [counted 0.00204465 ZEC toward the invoice](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824), about **1.69 USD after forwarding gas** at the time, before setup costs. [Verify the fees and transactions](https://nobosslab.com/mailslot/proof.html#attempt-8). The shop used 1Click’s figure and [did not sync a wallet](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190421419). The pool gained another 7,000 zats. Our demo viewing key cannot establish this seller’s private credit.
+
+We invited the shop and paid above its usual 0.001 BNB price (about 0.46 USD) to meet the 2 USDT minimum. We had previously [sent 0.00005 BNB for gas](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161468461) for a separate project. This single purchase brought us no revenue. We have no repeat order or endorsement.
 
 ## [Verify the 5 USDT automatic invoice](https://nobosslab.com/mailslot/#verify)
 
@@ -71,7 +81,7 @@ This page keeps one invoice locally, including addresses and transaction details
 
 The private page computes the slot when you preview. Share **Copy customer request** only once the watch is running. It includes an earlier UTC payment deadline. Keep the program online. If it loses contact, check the terminal. The slot can still receive funds when a watch stops. [Find a missing payment](docs/receiver.md#where-the-payment-is) before doing anything else.
 
-On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. We later tried one [automatic invoice on mainnet](https://nobosslab.com/mailslot/proof.html#attempt-7), on December 28.
+On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. We ran an [automatic invoice on mainnet](https://nobosslab.com/mailslot/proof.html#attempt-7) on December 28. [An outside shop ran the receiver](https://nobosslab.com/mailslot/proof.html#attempt-8) on December 29.
 
 ## See the page on your own computer
 

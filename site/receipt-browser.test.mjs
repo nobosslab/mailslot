@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SAVED, SHOP, AUTO } from './receipt.mjs';
+import { SAVED, SHOP, AUTO, OUTSIDE } from './receipt.mjs';
 import { RECEIPTS, FACTORY } from './records.mjs';
 import { sample } from './saved-fixture.mjs';
 
@@ -50,7 +50,7 @@ try {
         if(u.origin===RECEIPTS){
           if(q.method==='eth_chainId')return answer(f.chain);
           if(q.method==='eth_getBlockByNumber'){
-            assert.ok(record===SHOP || record===AUTO);
+            assert.ok(record===SHOP || record===AUTO || record===OUTSIDE);
             assert.equal(q.params[1],false);
             assert.ok([f.first.number,f.last.number].includes(q.params[0]));
             return answer(q.params[0]===f.first.number?f.first:f.last);
@@ -68,7 +68,7 @@ try {
         return reply(f.status);
       }
       if(u.hostname==='mainnet.api.bridge.nearone.org'&&method==='GET'){
-        assert.ok(record===SHOP || record===AUTO);
+        assert.ok(record===SHOP || record===AUTO || record===OUTSIDE);
         assert.equal(u.pathname,'/api/v4/transfers/transfer');
         assert.equal(u.search,'?transaction_hash='+record.near);
         calls.push('bridge');
@@ -189,6 +189,34 @@ try {
     assert.equal(await pg.getAttribute('#shop-zcash','data-outcome'),'unavailable');
     assert.doesNotMatch(await pg.innerText('#shop-summary'),/Public records match/);
     offline=false;await checkShop('match');
+    // Test a substituted address in both sources without shipping the recipient's
+    // address in the fixture. A live read of the saved records is a separate check.
+    record=OUTSIDE;f=sample({...OUTSIDE,ua:AUTO.ua});calls.length=0;
+    await pg.click('.proof-paths a[href="#report"]');
+    assert.equal(await pg.isVisible('#verify-outside'),true);
+    assert.deepEqual(calls,[]);
+    const checkOutside=async () => {
+      await pg.click('#verify-outside');
+      await pg.waitForFunction(()=>!document.getElementById('verify-outside').disabled);
+      assert.equal(await pg.getAttribute('#outside-summary','data-outcome'),'incomplete');
+      assert.deepEqual(await pg.evaluate(()=>window.requests),[]);
+      assert.equal(await pg.inputValue('#ua'),'keep-this');
+      assert.equal(await pg.inputValue('#backup'),'keep-this-too');
+      assert.ok(await within(),width+'px report receipt');
+    };
+    await pg.locator('#report').screenshot({path:join(shots,'report-'+width+'.png')});
+    await checkOutside();
+    assert.deepEqual(calls.splice(0).sort(),['eth_chainId','eth_getTransactionReceipt','eth_getTransactionReceipt',
+      'eth_getBlockByNumber','eth_getBlockByNumber','status','zcash','bridge'].sort());
+    assert.equal(await pg.getAttribute('#outside-bnb','data-outcome'),'match');
+    assert.equal(await pg.getAttribute('#outside-zcash','data-outcome'),'match');
+    assert.equal(await pg.getAttribute('#outside-status','data-outcome'),'mismatch');
+    assert.equal(await pg.getAttribute('#outside-bridge','data-outcome'),'mismatch');
+    assert.match(await pg.innerText('#outside-status'),/Different Zcash address/);
+    assert.ok(await pg.isVisible('#outside-limits'));
+    f.paid.effectiveGasPrice='0x0';
+    await checkOutside();
+    assert.equal(await pg.getAttribute('#outside-bnb','data-outcome'),'mismatch');
     f=sample(SAVED);record=SAVED;calls.length=0;
     await pg.click('a[href="#rounding"]');
     const run=async expected=>{

@@ -19,8 +19,8 @@
 <meta property="og:image:alt" content="An earlier test sent 8.09 USDT into a BNB Chain address and received shielded ZEC">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
-<link rel="stylesheet" href="style.css?v=amounts10">
-<script type="module" src="app.js?v=amounts10"></script>
+<link rel="stylesheet" href="style.css?v=receipt29">
+<script type="module" src="app.js?v=receipt29"></script>
 </head>
 <body>
 <header class="wrap">
@@ -59,7 +59,7 @@
     <li><a href="https://cipherscan.app/tx/16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93" rel="noopener noreferrer">Zcash block</a><time datetime="2026-12-28T23:49:03Z">23:49:03 UTC</time></li>
   </ol>
   <p class="small"><strong>Why the two amounts differ.</strong> 1Click reported 0.00573447 ZEC. The network used 7,000 fewer zats than reserved, so 0.00580447 ZEC entered the shielded pool. <a href="proof.html#automatic-amounts">See the arithmetic</a>.</p>
-  <p class="proof-paths"><a href="#receive">Preview an invoice without a wallet</a> · <a href="proof.html#attempt-7">View the transactions</a> · <a href="#rounding">Try the Dec 24 rounding test</a> · <a href="#proceeds">Compare costs</a> · <a href="#ten-payments">Check ten payments</a></p>
+  <p class="proof-paths"><a href="#report">Our 2 USDT purchase from another shop</a> · <a href="#receive">Preview an invoice without a wallet</a> · <a href="proof.html#attempt-7">View the transactions</a> · <a href="#rounding">Try the Dec 24 rounding test</a> · <a href="#proceeds">Compare costs</a> · <a href="#ten-payments">Check ten payments</a></p>
   <details id="manual-invoice">
     <summary>Compare the manual invoice · 2 USDT in 108 seconds</summary>
   <p>Our <a href="https://bscscan.com/tx/0x9ff7d36669f08353c9d958dc6e2100fad5648b49d17ce23ad52fff39b2da1012" rel="noopener noreferrer">payment</a> reached the slot. We <a href="https://bscscan.com/tx/0x8df4c7f5dd8b32ecee260cd836ebe42acb39d981268fae384b196831afc9c9a6" rel="noopener noreferrer">forwarded it</a> 22 seconds later. The <a href="https://cipherscan.app/tx/ebe7a6a770e357ee0b063f021fdeb16a5b85570a587e8d8a42f2fd7620fe52ec" rel="noopener noreferrer">Zcash block</a> followed 86 seconds after that.</p>
@@ -85,6 +85,32 @@
     </div>
   </div>
   </details>
+  <article id="report" aria-labelledby="report-title">
+    <p class="kicker">Dec 29, 2026 · BNB Chain mainnet</p>
+    <h2 id="report-title">We paid another shop 2 USDT</h2>
+    <p>We bought <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824" rel="noopener noreferrer">a report on our price quotes</a>. The seller ran the automatic receiver and credited 0.00204465 ZEC to the invoice using 1Click’s report. <a href="https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190421419" rel="noopener noreferrer">The seller did not sync a wallet.</a></p>
+    <div class="auto-actions">
+      <button type="button" id="verify-outside" aria-controls="outside-result" aria-describedby="outside-sources">Verify the report payment</button>
+      <a href="proof.html#attempt-8">Open the records and fees</a>
+    </div>
+    <p id="outside-sources" class="small">Check BNB Chain, 1Click, Omni Bridge and ZecBlock. No wallet or payment.</p>
+    <div id="outside-result" hidden>
+      <p class="note" role="status" id="outside-summary" aria-describedby="outside-limits"></p>
+      <p id="outside-limits">The transfer, swap and public pool movement can be checked here. The private wallet amount is unverified.</p>
+      <dl>
+        <dt>BNB Chain · payment and forward</dt><dd id="outside-bnb"></dd>
+        <dt>1Click · link between transactions</dt><dd id="outside-status"></dd>
+        <dt>Omni Bridge · withdrawal fees</dt><dd id="outside-bridge"></dd>
+        <dt>Zcash · public pool movement</dt><dd id="outside-zcash"></dd>
+      </dl>
+    </div>
+    <ol class="auto-steps" aria-label="Block times on Dec 29, 2026 in UTC">
+      <li><a href="https://bscscan.com/tx/0x59fbde4f0a1301c8455b6cc9aa318fb80cd40c9a48e4b9e9026d270ab885b3c7" rel="noopener noreferrer">We paid</a><time datetime="2026-12-29T15:00:12Z">15:00:12 UTC</time></li>
+      <li><a href="https://bscscan.com/tx/0xfab86183dccb5561ec4f5ce5a1ad1b5d060c6b8790ccede8ee22879e40b1b798" rel="noopener noreferrer">Slot forwarded</a><time datetime="2026-12-29T15:00:29Z">15:00:29 UTC</time></li>
+      <li><a href="https://cipherscan.app/tx/030e5dabb315a1cd840d450be4c0118cae0f0446034503bd1619771c7fe3126c" rel="noopener noreferrer">Zcash block</a><time datetime="2026-12-29T15:01:51Z">15:01:51 UTC</time></li>
+    </ol>
+    <p class="small">Payment to Zcash block took 99 seconds. Based on the invoice amount, we estimate 1.69 USD after forwarding gas, before setup costs.</p>
+  </article>
 </section>
 <section id="receive">
   <h2 id="invoice-title">One invoice · USDT or USDC</h2>
@@ -163,7 +189,7 @@
     </div>
   </div>
   <p id="setup-guide" class="small">Prefer automatic forwarding? On Mac or Linux run <code>node mailslot.mjs --receive</code>. This creates a separate gas wallet with an unencrypted key. Keep the computer online for up to an hour. Forward BNB separately. Wrong amount or late? Check the slot before anyone pays again. Anyone can forward eligible funds to your fixed address. Only your backup can withdraw elsewhere.</p>
-  <p id="risk" class="small">If you try it, use a small sum of your own and pay the invoice from a second wallet of yours. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. We ran one automatic invoice with our own 5 USDT. <a href="proof.html#attempt-7">Read the result</a>.</p>
+  <p id="risk" class="small">If you try it, use a small sum of your own and pay the invoice from a second wallet of yours. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. We ran one automatic invoice with our own 5 USDT. <a href="proof.html#attempt-7">Read the result</a>. We also <a href="#report">paid another shop 2 USDT</a> using its automatic receiver.</p>
   <p id="own"><a href="#slot">Set up my slot</a> · <a href="#paid-example">Dec 24 receipt</a> · <a href="#live-demo">2 USDT demo</a></p>
   <details id="once-help">
     <summary>Set up the shop page or automatic receiver</summary>

@@ -66,7 +66,7 @@ async function comparePart(report,id,fetchFacts,inspect) {
     report(id,'unavailable','Could not read this source. Retry or open the linked record.');
     return false;
   }
-  try { report(id,'match',inspect(facts)); return true; }
+  try { report(id,'match',await inspect(facts)); return true; }
   catch (e) {
     report(id,'mismatch',e.message || 'Different or incomplete data.');
     return false;
@@ -157,6 +157,7 @@ export const SHOP = Object.freeze({
   start:'141884803', // one block before the payment
   ua:'u14ge5mznr48tz36fhlhcjdn8vdlhy4f2xp872hwua4mfqcflj6qm4tarqq6ga22k0rfcrrk7tjtnj2pffkcqu5vnskwf5c43grtwp6444ymss2uephx7wgg0y9z7dz9haxfqs769yv4du0tfyv3dzveruadlymgna7fcqtpjmrv8wvane',
   paidBlock:141884804, sentBlock:141884854, paidAt:1798416116, sentAt:1798416138,
+  paidGas:46803, paidPrice:100000000,
   sentGas:642122, sentPrice:50000000, zecHeight:3722526, zecAt:1798416224,
   outcome:'219116', gross:'251116', network:'10000', pool:'231116', remainder:'12000',
   paidBlockHash:'0xae68f79bfa7337cefc9cfea9e32a0dba2c4e8fc7cba68ea599262a982eb2b0ba',
@@ -182,6 +183,7 @@ export const AUTO = Object.freeze({
   start:'142074447',
   ua:'u1nrk6wnltx6n5a37hqz70crrjzcm7dt0fsv9wz2372pqy4rkeljn2waw0p86jthuz36s7my23wp0waah70qq9effc4dejgkhcxd8w2669jcdgpd9uer5pz3qup49jktan0f4v6vmhrfjpe9l4l733j24jx8saknew773jpl7j4q32rq63',
   paidBlock:142074448, sentBlock:142074480, paidAt:1798501632, sentAt:1798501647,
+  paidGas:46803, paidPrice:100000000,
   sentGas:637153, sentPrice:100000000, zecHeight:3725944, zecAt:1798501743,
   outcome:'573447', gross:'605447', network:'15000', pool:'580447', remainder:'7000',
   paidBlockHash:'0xef8f15b9a645b7cfd4b6cd8c0abd79f07e75af575d87733a93604a9ee63816e0',
@@ -197,6 +199,39 @@ export const AUTO = Object.freeze({
   zcashBlockHash:'0000000000c58ebf9cbabf15c62d4ed7706a75fe1b403a75b80a95e5e0d43def',
   near:'AU3KAcA8tUEjLBvNcRYqDNcKkajwy2rQsajr7Qkh62Ef',
   verification:'Ddy2HAt3ycXXf4rA7VAmk91WinNZL1kAGe5MQJKcbddk',
+});
+
+// Public chain and swap records only. The seller confirms any credit separately.
+export const OUTSIDE = Object.freeze({
+  coin:"USDT",
+  amount:"2000000000000000000",
+  slot:"0xb11DFF01f4596aA9335cc21Cfb5761349Bd1E0f4",
+  start:"142196060",
+  paidBlock:142196061,
+  sentBlock:142196099,
+  paidAt:1798556412,
+  sentAt:1798556429,
+  paidGas:51603,
+  paidPrice:50000000,
+  sentGas:638166,
+  sentPrice:100000000,
+  zecHeight:3728138,
+  zecAt:1798556511,
+  outcome:"204465",
+  gross:"236465",
+  network:"15000",
+  pool:"211465",
+  remainder:"7000",
+  paidBlockHash:"0x9678f668859c274903a405ef199936b80169f5a8060d4c684544b561eec5a0bd",
+  hash:"0xfab86183dccb5561ec4f5ce5a1ad1b5d060c6b8790ccede8ee22879e40b1b798",
+  forwardBlockHash:"0x4aaf836bf4893a797c33a8b3ee530dcd2a5d8d6d6c54cdfea5785f23947f6bba",
+  gas:"0xb6289d537db53b2fe97832e0550351dd8708a246",
+  attempt:Object.freeze({"deposit":"0x7Ef5e9807a268B6C1a7f680750B4D7c047d936fA","quoted":"204457","minimum":"202412","paidHash":"0x59fbde4f0a1301c8455b6cc9aa318fb80cd40c9a48e4b9e9026d270ab885b3c7","payer":"0x8b784a12a7B09DE8b730b51a2ba07faBc9a5F000"}),
+  zcash:"030e5dabb315a1cd840d450be4c0118cae0f0446034503bd1619771c7fe3126c",
+  zcashBlockHash:"00000000004be5cb632ea0aa1d6f11b6d21a9b177a081ff6e0365badf744c349",
+  near:"5kdDttyXUNXoaVByHpVB6tLgzSPQaUTZ5QQfX6aomBQJ",
+  verification:"5qjkUGE7dduzMkm56W7ct4PQesMab4XPfJPjr89ZViA8",
+  uaSha256:"c2a10c374be830937a58775467b929ed1bee9bb525e90ddb997cd539cefe882f",
 });
 
 const utc = seconds=>new Date(seconds*1000).toISOString().slice(11,19)+' UTC';
@@ -224,8 +259,8 @@ export function verifyShopBnb({chain,paid,sent,first,last},b=SHOP) {
     same(paid.from,b.attempt.payer) && same(paid.to,TOKEN.USDT),'Different payer, token or payment block.');
   const out=forwarded(sent,b);
   need(out.block===BigInt(b.sentBlock) && quantity(sent.gasUsed)===BigInt(b.sentGas) &&
-    quantity(sent.effectiveGasPrice)===BigInt(b.sentPrice) && quantity(paid.gasUsed)===46803n &&
-    quantity(paid.effectiveGasPrice)===100000000n,'Different forward block or gas cost.');
+    quantity(sent.effectiveGasPrice)===BigInt(b.sentPrice) && quantity(paid.gasUsed)===BigInt(b.paidGas) &&
+    quantity(paid.effectiveGasPrice)===BigInt(b.paidPrice),'Different forward block or gas cost.');
   const gas=[paid,sent].reduce((n,r)=>n+quantity(r.gasUsed)*quantity(r.effectiveGasPrice),0n);
   const fee='0.'+gas.toString().padStart(18,'0').replace(/0+$/,'');
   return label(b)+' paid at '+utc(b.paidAt)+'. The slot forwarded all '+label(b)+' to the recorded deposit '+
@@ -238,7 +273,7 @@ export function verifyShopStatus(s,b=SHOP) {
   need(s?.status==='SUCCESS' && r && q && tx && r.dry===false && r.swapType==='EXACT_INPUT',
     'Missing or incomplete 1Click report.');
   need(r.originAsset===ASSET.USDT && r.destinationAsset===ZEC && r.amount===amount && q.amountIn===amount &&
-    same(r.refundTo,slot) && r.recipient===b.ua && same(q.depositAddress,a.deposit) && q.amountOut===a.quoted &&
+    same(r.refundTo,slot) && typeof b.ua==='string' && r.recipient===b.ua && same(q.depositAddress,a.deposit) && q.amountOut===a.quoted &&
     q.minAmountOut===a.minimum && tx.depositedAmount===amount && tx.amountIn===amount &&
     tx.refundedAmount==='0' && tx.amountOut===b.outcome &&
     Array.isArray(tx.nearTxHashes) && tx.nearTxHashes.at(-1)===b.near &&
@@ -247,7 +282,7 @@ export function verifyShopStatus(s,b=SHOP) {
     tx.destinationChainTxHashes?.length===1 && same(tx.destinationChainTxHashes[0]?.hash,zcash),
     'The swap amount, address, quote or transaction link differs.');
   return '1Click links the forward to this Zcash transaction and reports '+zecAmount(b.outcome)+
-    '. The slot required at least '+zecAmount(a.minimum)+'.';
+    '. This quote promised at least '+zecAmount(a.minimum)+'.';
 }
 
 export function verifyShopZcash(z,b=SHOP) {
@@ -291,20 +326,32 @@ export function verifyShopFees([status,zec,bridge],b=SHOP) {
     'Zcash used '+commas(fee)+' of its 22,000 cap. The remaining '+commas(pool)+' zats entered the pool.';
 }
 
+// Check the public destination without distributing another copy of the receiving
+// address. A digest does not make an address on BNB Chain private.
+async function destination(s,b) {
+  if (!b.uaSha256) return b;
+  const ua=s?.quoteResponse?.quoteRequest?.recipient;
+  need(typeof ua==='string' && /^u1[a-z0-9]{98,998}$/.test(ua),'Missing Zcash address in the swap report.');
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(ua));
+  const digest=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+  need(digest===b.uaSha256,'Different Zcash address in the swap report.');
+  return {...b,ua};
+}
+
 export async function checkShop({rpc,status,zcash,bridge},report,b=SHOP) {
   const sale=Promise.resolve().then(()=>status(b.attempt.deposit));
   const zec=Promise.resolve().then(()=>zcash(b.zcash));
   const done=await Promise.all([
     comparePart(report,'bnb',()=>readShop(rpc,b),r=>verifyShopBnb(r,b)),
-    comparePart(report,'status',()=>sale,r=>verifyShopStatus(r,b)),
+    comparePart(report,'status',()=>sale,async r=>verifyShopStatus(r,await destination(r,b))),
     comparePart(report,'zcash',()=>zec,r=>verifyShopZcash(r,b)),
-    comparePart(report,'bridge',()=>Promise.all([sale,zec,bridge(b.near)]),r=>verifyShopFees(r,b)),
+    comparePart(report,'bridge',()=>Promise.all([sale,zec,bridge(b.near)]),async r=>verifyShopFees(r,await destination(r[0],b))),
   ]);
   return done.every(Boolean);
 }
 
 export function setupShopReceipt({$,rpc,status,zcash=readZcash,bridge=readBridge},b=SHOP) {
-  const name=b===AUTO?'auto':'shop';
+  const name=b===AUTO?'auto':b===OUTSIDE?'outside':'shop';
   const button=$('verify-'+name),result=$(name+'-result'),summary=$(name+'-summary');
   button.addEventListener('click',async()=>{
     if(button.disabled)return;
@@ -327,7 +374,7 @@ export function setupShopReceipt({$,rpc,status,zcash=readZcash,bridge=readBridge
         ' seconds between payment and Zcash blocks.':
         'Check incomplete. Review the rows and retry. A missing response does not mean payment failed.';
       button.disabled=false;
-      button.textContent='Check the '+label(b)+' invoice again';
+      button.textContent=b===OUTSIDE?'Check the report payment again':'Check the '+label(b)+' invoice again';
     }
   });
 }
