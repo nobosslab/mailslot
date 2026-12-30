@@ -51,7 +51,7 @@ Anybody can forward the payment. The slot accepts a fresh signed NEAR Intents 1C
 
 ![Three screens of our own NoirWallet on Dec 23: it pays 1.83 USDT to the slot, confirms the forward 12 minutes later, and shows 1.63 dollars in its shielded balance 2 minutes after that](site/steps.jpg)
 
-Our own NoirWallet, Dec 23, 2026, real money. The same run as a silent clip of 27 seconds: [site/clip.mp4](site/clip.mp4). Waiting is cut out. The whole film, with sound and the way back, 1:54: [nobosslab.com/mailslot/film.mp4](https://nobosslab.com/mailslot/film.mp4).
+Our own NoirWallet, Dec 23, 2026, real money. The same run as a silent clip of 27 seconds: [site/clip.mp4](site/clip.mp4). Waiting is cut out. The film, with sound, shows the invoice of December 28, another shop’s invoice and the limits, 2:15: [nobosslab.com/mailslot/film.mp4](https://nobosslab.com/mailslot/film.mp4).
 
 The contract has no admin key or upgrade path. The backup address can withdraw the slot’s funds. Entry for the Shielded Labs x NoirWallet track of the BNB Privacy Hackathon.
 
