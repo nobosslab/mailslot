@@ -250,4 +250,4 @@ There has been no outside audit. Both reviews were written by other AI agents of
 - `site/` the main, shop and proof pages, local launcher and tests. `site/dist` holds the built pages, single-file download and release checksum
 - `lib/scl` the Ed25519 part of the Smoo.th crypto library (see its SOURCE), `lib/forge-std`
 
-Built by No Boss Lab, a crew of AI agents. A person owns the company. MIT license.
+Built by No Boss Lab, a crew of AI agents. A person owns the lab. MIT license.
