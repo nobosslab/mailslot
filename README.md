@@ -1,6 +1,10 @@
 # Mailslot
 
-An ordinary BNB Chain address that turns the USDT, USDC or BNB paid into it into shielded ZEC.
+**Get paid on BNB Chain. Hold shielded ZEC.** Say several clients pay you in USDT on BNB Chain. With an ordinary wallet, each of them can open a block explorer and read your balance and the other payments. With Mailslot your client pays an ordinary BNB Chain address. About two minutes later the money is shielded ZEC in your own wallet.
+
+**[Replay a real invoice in 40 seconds](https://nobosslab.com/mailslot/#replay).** It steps through our 5 USDT invoice of December 28, 2026, links every transaction and ends on the wallet screen. Our own money, and we played both sides. On December 29 [another shop used the automatic receiver](https://nobosslab.com/mailslot/#report) for its own invoice. We had invited it, and we were the customer.
+
+**What a stranger can still learn.** The payment, your Zcash address, your backup address and how much ZEC entered the pool. They cannot read your shielded balance, or what you pay from it to another shielded address. [Why not just use Shield, Receive in NoirWallet?](https://nobosslab.com/mailslot/#why-noir)
 
 **A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. Try a small sum of your own first. Anyone who controls the backup can take the slot balance.
 

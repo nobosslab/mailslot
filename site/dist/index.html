@@ -19,16 +19,120 @@
 <meta property="og:image:alt" content="An earlier test sent 8.09 USDT into a BNB Chain address and received shielded ZEC">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
-<link rel="stylesheet" href="style.css?v=receipt29">
-<script type="module" src="app.js?v=receipt29"></script>
+<link rel="stylesheet" href="style.css?v=replay30">
+<script type="module" src="app.js?v=replay30"></script>
 </head>
 <body>
-<header class="wrap">
+<header class="wrap" id="page-head">
   <p class="kicker">Mailslot · BNB Chain to Zcash</p>
   <h1>Get paid on BNB Chain. Hold shielded ZEC.</h1>
-  <p class="lead" id="not-ready"><strong>A demonstration, not ready to hold other people’s money.</strong> No outside audit. <a href="proof.html#review">Our review</a> · <a href="#public">Privacy limits</a></p>
 </header>
 <main class="wrap">
+<section id="replay" aria-label="Replay of a real invoice">
+  <p class="why">Say several clients pay you in USDT on BNB Chain. With an ordinary wallet, each of them can open a block explorer and read your balance and the other payments.</p>
+  <p class="why">With Mailslot your client pays an ordinary BNB Chain address. About two minutes later the money is shielded ZEC in your own wallet.</p>
+  <div class="replay-go">
+    <button type="button" id="replay-start" aria-controls="replay-stage">Replay a real invoice · 40 s</button>
+    <p class="small">A replay of Dec 28, 2026. Our own money. We played both sides.</p>
+  </div>
+  <div id="replay-stage" class="stage" data-step="0">
+    <div class="stage-head">
+      <p role="status"><strong data-on="0">An ordinary wallet</strong><strong data-on="1">You ask for 5 USDT</strong><strong data-on="2">Your client pays</strong><strong data-on="3">The slot forwards the money</strong><strong data-on="4">The ZEC enters the shielded pool</strong><strong data-on="5">NoirWallet shows 0.005804 ZEC</strong><strong data-on="6">What a stranger can still learn</strong></p>
+      <p class="stage-clock"><span data-on="0">Invented example</span><span data-on="1">Dec 28, 2026</span><span data-on="2 3 4" id="replay-clock">Dec 28, 23:47:12 UTC</span><span data-on="5">After the wallet synced</span></p>
+    </div>
+    <ol class="stage-line" data-on="1 2 3 4 5 6" aria-label="Steps of the replay">
+      <li><button type="button" data-go="1">Invoice</button></li>
+      <li><button type="button" data-go="2">Payment</button></li>
+      <li><button type="button" data-go="3">Forward</button></li>
+      <li><button type="button" data-go="4">Zcash</button></li>
+      <li><button type="button" data-go="5">Wallet</button></li>
+    </ol>
+    <div class="sides">
+      <div class="side">
+        <h2 data-on="0 1 2 3 4 5">What anyone can see on BNB Chain</h2>
+        <h2 data-on="6">They can find out</h2>
+        <div class="ledger" data-on="0">
+          <p class="ledger-top">Your wallet address</p>
+          <p class="big">6,450 USDT</p>
+          <ul>
+            <li><b>In 1,200 USDT</b> from client A</li>
+            <li><b>In 2,400 USDT</b> from client B</li>
+            <li><b>In 2,850 USDT</b> from client C</li>
+          </ul>
+        </div>
+        <div class="ledger" data-on="1 2 3 4 5">
+          <p class="ledger-top">The address on your invoice, <a href="https://bscscan.com/address/0x9cbfA83BF2c75E1BA02453Aa06faB9C92EF49224#tokentxns" target="_blank" rel="noopener noreferrer">0x9cbf...9224</a></p>
+          <p class="big"><span data-on="1 3 4 5">0 USDT</span><span data-on="2">5 USDT</span></p>
+          <ul>
+            <li data-keep="1" class="first">No payment yet.</li>
+            <li data-keep="2 3 4 5" class="first"><b>In <a href="https://bscscan.com/tx/0xb2c1cba731f5e9cbf3955420cd9a7ce6d618172b1a24c56836c7f1e2f10eddbb" target="_blank" rel="noopener noreferrer">5 USDT</a></b> from your client, 23:47:12</li>
+            <li data-keep="3 4 5"><b>Out <a href="https://bscscan.com/tx/0xa501433e24c9bf26f4d942443cf2a507e47d5ef62b66b28cb6e85cb26b1baae6" target="_blank" rel="noopener noreferrer">5 USDT</a></b> to 1Click, a swap service, 23:47:27. This payment also names your Zcash address, u1nrk6...32rq63.</li>
+            <li data-keep="4 5">Nothing after that.</li>
+          </ul>
+        </div>
+        <ul class="list" data-on="6">
+          <li>That your client paid 5 USDT to this address, and when.</li>
+          <li>Your Zcash address. BNB Chain and 1Click publish it. Your backup address is public too.</li>
+          <li>How much ZEC entered the pool.</li>
+          <li>Both payments, if you use a slot twice. Give each client a fresh slot, Zcash address and backup.</li>
+        </ul>
+      </div>
+      <div class="side yours">
+        <h2 data-on="0 1 2 3 4 5">What you have</h2>
+        <h2 data-on="6">They cannot read</h2>
+        <div data-on="0">
+          <p class="ledger-top">Your wallet</p>
+          <p class="big">6,450 USDT</p>
+          <p>Each client can read the same number.</p>
+        </div>
+        <div class="pile" data-on="1 2 3 4 5">
+          <div data-keep="1">
+            <p class="ledger-top">Your shielded wallet</p>
+            <p class="big">0 ZEC</p>
+            <p>You give your client the amount and a fresh payment address. We call that address a slot.</p>
+          </div>
+          <div data-keep="2">
+            <p class="ledger-top">Your shielded wallet</p>
+            <p class="big">0 ZEC</p>
+            <p>The 5 USDT is in the slot. The receiver on your computer checks the amount and the price.</p>
+          </div>
+          <div data-keep="3">
+            <p class="ledger-top">Your shielded wallet</p>
+            <p class="big">0 ZEC</p>
+            <p>The receiver did this without a click. 1Click holds the 5 USDT during the swap. It signed a quote for at least 0.00567578 ZEC.</p>
+          </div>
+          <div data-keep="4">
+            <p class="ledger-top">On the way to your shielded wallet</p>
+            <p class="big">0.00580447 ZEC</p>
+            <p><a href="https://cipherscan.app/tx/16d2b95874cc8e58986d30b43d9e470747b94e184676972980ba83a41c38aa93" target="_blank" rel="noopener noreferrer">The Zcash transaction</a> is in block 3,725,944. That was 111 seconds after your client paid.</p>
+          </div>
+          <figure data-keep="5">
+            <img id="replay-wallet" width="401" height="720" alt="Screen of our NoirWallet: Receive, +0.005804 ZEC, network Zcash, local date hidden, status Confirmed, to Shield, transaction 16d2b9...38aa93" hidden>
+            <figcaption>5 USDT paid. <strong>0.005804 ZEC</strong> arrived, 4.74 USD at the wallet’s price. Gas was extra. <a href="https://nobosslab.com/mailslot/invoice-credit.png?v=2" target="_blank" rel="noopener noreferrer">Our real wallet screen</a></figcaption>
+          </figure>
+        </div>
+        <div data-on="6">
+          <ul class="list">
+            <li>Your shielded ZEC balance.</li>
+            <li>What you pay from it to another shielded address.</li>
+          </ul>
+          <p>Paying out to a public address is public again. A similar sum soon after can link the two. <a href="#public">Privacy limits</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="stage-end" data-on="6">
+      <p>This invoice took 111 seconds. Ten other payments took 91 to 255. Our first try, on Dec 22, could not be swapped and came back after two hours.</p>
+      <p><a href="#receive">Preview an invoice of your own</a> · <a href="#why-noir">Why not just use Shield, Receive in NoirWallet?</a></p>
+    </div>
+    <div class="stage-keys" data-on="1 2 3 4 5 6">
+      <button type="button" class="ghost" id="replay-back">Back</button>
+      <button type="button" class="ghost" id="replay-toggle">Pause</button>
+      <button type="button" class="ghost" id="replay-next">Next</button>
+    </div>
+  </div>
+  <p id="not-ready"><strong>A demonstration, not ready to hold other people’s money.</strong> No outside audit. <a href="proof.html#review">Our review</a> · <a href="#public">Privacy limits</a></p>
+  <p id="other-shop">On Dec 29 another shop used the automatic receiver for its own invoice. We had invited it, and we were the customer. <a href="#report">See that payment</a></p>
+</section>
 <section id="verify" aria-labelledby="invoice-verify-title">
   <p class="kicker">Dec 28, 2026 · Mainnet · Our money</p>
   <h2 id="invoice-verify-title">5 USDT automatic invoice · 111 seconds</h2>
@@ -428,6 +532,7 @@ node site/serve.mjs --receive</code></pre>
 <section id="why">
   <h2>Why not just...</h2>
   <ul class="list">
+    <li id="why-noir"><strong>...Shield, Receive in NoirWallet?</strong> If you are happy to hold USDT, use that. It is simpler. You copy a deposit address, and there is no slot to forward. <a href="https://github.com/NoirWallet/noir-wallet/blob/main/packages/docs/content/docs/wallet-guide/shielded-funds.mdx" rel="noopener noreferrer">NoirWallet’s guide</a> offers two ways. Zcash Shield is “for native shielded ZEC”, and your client has to send ZEC. For NEAR Confidential you “select the token, network, and provider before copying the deposit address”. The guide does not name the coin you end up with. In <a href="https://github.com/NoirWallet/noir-wallet/blob/f2ba07e747147bb34f32c5ba27a238c0dd4f68a8/packages/extension/src/core/services/confidential-funding/confidential-external-deposit.ts#L100-L118" rel="noopener noreferrer">the wallet’s code</a> it is the coin that was sent, held in NEAR Confidential. We read both on Dec 30 and did not try it with money. Mailslot is for you if your client pays USDT and you want to hold native shielded ZEC.</li>
     <li><strong>...a permanent address from 1Click itself?</strong> Those need a partner key, and the money <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/reusable-deposit-addresses" rel="noopener noreferrer">stays the coin that was sent</a>. The kind that converts starts at <a href="https://docs.near-intents.org/integration/distribution-channels/1click-api/fee-config" rel="noopener noreferrer">1,000 USD and gives no refunds</a>. A slot needs no account, has taken 1.83 USDT, names itself for refunds and has a way out that only you hold. 1Click does not guarantee a refund.</li>
     <li><strong>...a fresh BNB wallet and a swap later?</strong> Its gas funding is public. You sign each time. With a slot, someone else can pay gas and forward to your fixed address.</li>
     <li><strong>...CrossPay in Zodl?</strong> It pays from shielded ZEC. Mailslot lets clients pay you without using Zcash.</li>

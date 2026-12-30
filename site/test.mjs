@@ -270,7 +270,7 @@ try {
       const shown = [...document.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().top < innerHeight);
       return { shown: shown.map(b => b.id), demo: document.getElementById('live-btn').getBoundingClientRect().top };
     });
-    ok(`${width}px live: one read-only receipt above the separate real demo, payer named, no automatic send`, place.shown.join() === 'verify-auto' && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
+    ok(`${width}px live: the replay first, above the separate real demo, payer named, no automatic send`, place.shown.join() === 'replay-start' && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
     await page.screenshot({ path: `${shots}${width}-live-0.png` });
     let step = { ...base }; door.says = (q) => ({ open: false, why: 'busy', run: step, last: lastRun, ...(q.method() === 'POST' ? { code: 202, started: true } : {}) });
     await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
@@ -438,7 +438,7 @@ try {
     const pg = await browser.newPage({ viewport: { width: 402, height: 687 }, deviceScaleFactor: 2, colorScheme: scheme });
     const errs = []; const hosts = new Set(); await setup(pg, errs, hosts);
     await pg.goto(address, { waitUntil: 'networkidle' });
-    const end = () => pg.$eval(where==='web'?'#verify-auto':'#once-sample', (b) => Math.round(b.getBoundingClientRect().bottom));
+    const end = () => pg.$eval(where==='web'?'#replay-start':'#once-sample', (b) => Math.round(b.getBoundingClientRect().bottom));
     ok(`phone, ${where}, ${scheme}: the button is in view without scrolling`, (await end()) <= 687, `ends at ${await end()} of 687px`);
     await pg.screenshot({ path: `${shots}402-first-${where}-${scheme}.png` });
     await pg.locator('#clip').scrollIntoViewIfNeeded(); await pg.locator('#clip').screenshot({ path: `${shots}402-clip-${scheme}.png` });
@@ -454,7 +454,7 @@ try {
       for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
         await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
         const first = await pg.evaluate(() => [...document.querySelectorAll('button')].filter(el => el.checkVisibility() && el.getBoundingClientRect().top < innerHeight).map(el => el.id));
-        ok(`first page, ${w}x${h}: shop proof first on screen`, first.join() === 'verify-auto' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
+        ok(`first page, ${w}x${h}: the replay first on screen, one button`, first.join() === 'replay-start' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
         await pg.screenshot({ path: `${shots}${w}-first-preview.png` });
       }
     }

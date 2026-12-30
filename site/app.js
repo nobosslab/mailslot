@@ -873,11 +873,67 @@ function select(btn) {
   btn.textContent = 'Selected, press copy';
 }
 
+// Redraws one past invoice from the text in index.html. Asks no wallet, node or swap service.
+function setupReplay() {
+  const stage = $('replay-stage'), toggle = $('replay-toggle'), wallet = $('replay-wallet');
+  const secs = [0, 7, 8, 9, 8, 8], END = secs.length; // 40 seconds in five steps, then the summary
+  const after = { 2: 0, 3: 15, 4: 111 }; // block times, in seconds after the payment at 23:47:12 UTC
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let step = 0, spent = 0, last = 0, timer = 0;
+  const draw = () => {
+    if (stage.dataset.step !== String(step)) stage.dataset.step = step;
+    for (const b of stage.querySelectorAll('[data-go]')) {
+      const n = Number(b.dataset.go);
+      if (n === step) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      b.style.setProperty('--done', n < step || (n === step && !timer) ? 1 : n > step ? 0 : Math.min(spent / secs[n], 1));
+    }
+    if (step in after) { // the clock runs through the waiting time in two seconds
+      const from = after[step - 1] ?? after[step], part = timer ? Math.min(spent / 2, 1) : 1;
+      $('replay-clock').textContent = 'Dec 28, ' + new Date(Date.UTC(2026, 11, 28, 23, 47, 12 + Math.round(from + (after[step] - from) * part))).toISOString().slice(11, 19) + ' UTC';
+    }
+    toggle.textContent = timer ? 'Pause' : step === END ? 'Replay' : 'Play';
+    const next = $('replay-next'), focused = document.activeElement === next;
+    next.hidden = step === END; if (next.hidden && focused) toggle.focus();
+  };
+  // The summary is taller than the steps. Bring the stage back when it starts or shrinks.
+  const see = () => stage.scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' });
+  const go = (n) => { clearInterval(timer); timer = 0; step = n; spent = 0; draw(); };
+  const play = () => {
+    if (!step || step === END) { step = 1; spent = 0; }
+    clearInterval(timer); last = Date.now();
+    timer = setInterval(() => {
+      const now = Date.now(); spent += Math.min(now - last, 400) / 1000; last = now;
+      if (spent < secs[step]) draw(); else if (step + 1 === END) go(END); else { step++; spent = 0; draw(); }
+    }, 100);
+    draw();
+  };
+  $('replay-start').addEventListener('click', () => {
+    // The download keeps its existing assets. Its caption links to the picture on the web.
+    if (!LOCAL && wallet.hidden) { wallet.src = 'invoice-credit.png?v=2'; wallet.hidden = false; }
+    go(1); if (!still()) play();
+    see();
+  });
+  toggle.addEventListener('click', () => {
+    if (timer) { clearInterval(timer); timer = 0; draw(); return; }
+    const again = step === END; play(); if (again) see();
+  });
+  $('replay-back').addEventListener('click', () => { const end = step === END; go(step - 1); if (end) see(); if (!step) $('replay-start').focus(); });
+  $('replay-next').addEventListener('click', () => go(step + 1));
+  stage.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]');
+    if (b) go(Number(b.dataset.go)); else if (timer && e.target.closest('a')) toggle.click();
+  });
+}
+
 function init() {
   if ($('shop-form')) return setupShop({ $, el, link, local:LOCAL, rpc, slotOf, askQuote, toQuote, simulate, bscAccount, noirPair, status:readStatus });
   if ($('verify-shop')) {
     // When a local receiver is running, keep the invoice and its watch status first.
-    if (LOCAL) $('paid-example').before($('verify'));
+    if (LOCAL) {
+      $('paid-example').before($('replay')); $('paid-example').before($('verify'));
+      $('page-head').append($('not-ready')); // the warning stays above the invoice
+    }
+    setupReplay();
     setupShopReceipt({ $, rpc, status:readStatus });
     if ($('verify-auto')) setupShopReceipt({ $, rpc, status:readStatus }, AUTO);
     if ($('verify-outside')) setupShopReceipt({ $, rpc, status:readStatus }, OUTSIDE);

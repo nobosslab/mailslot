@@ -85,20 +85,20 @@ try {
     assert.deepEqual(calls,[]);
     const within=()=>pg.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
     const first=await pg.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().top<innerHeight).map(e=>e.id));
-    const bottom=await pg.$eval('#verify-auto',e=>e.getBoundingClientRect().bottom);
+    const bottom=await pg.$eval('#replay-start',e=>e.getBoundingClientRect().bottom);
     assert.ok(await within(),width+'px first screen');
-    assert.deepEqual(first,['verify-auto']);
+    assert.deepEqual(first,['replay-start']);
     assert.ok(await pg.$eval('#shop-start',e=>e.getBoundingClientRect().top)>bottom);
     assert.ok(await pg.isVisible('#once-sample'));
     assert.equal(await pg.innerText('.proof-paths a[href="#receive"]'),'Preview an invoice without a wallet');
     assert.ok(await pg.evaluate(()=>{
       const box=id=>document.getElementById(id).getBoundingClientRect();
-      return box('verify-auto').bottom<box('once-sample').top &&
+      return box('replay-stage').bottom<box('verify-auto').top && box('verify-auto').bottom<box('once-sample').top &&
         box('once-sample').bottom<box('shop-start').top &&
         box('once-sample').bottom-box('receive').top<innerHeight;
     }));
     assert.equal(await pg.locator('#verify-auto').isEnabled(),true);
-    assert.ok(bottom<=height,width+'px proof ends at '+bottom);
+    assert.ok(bottom<=height,width+'px replay button ends at '+bottom);
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
     assert.equal(await pg.locator('#proceeds tbody tr').count(),3);
     assert.deepEqual(await pg.locator('#proceeds tbody td:last-child').allTextContents(),['1.68 USD','4.66 USD','24.51 USD']);
@@ -250,7 +250,124 @@ try {
     offline=false;
     await run('match');
     await pg.close();
-    console.log('PASS '+width+'px shop and rounding, changed payment, unavailable nodes, recovery. Proof ends at '+Math.ceil(bottom)+'px.');
+    console.log('PASS '+width+'px shop and rounding, changed payment, unavailable nodes, recovery.  Replay button ends at '+Math.ceil(bottom)+'px.');
+  }
+  // The replay of Dec 28: every button, both ways through, reduced motion, and the downloaded page.
+  const sizes=[[1440,900,'light'],[390,844,'light'],[1440,900,'dark'],[390,844,'dark']];
+  const runs=[...sizes.map(s=>[...s,home,'no-preference']),[1440,900,'light',home,'reduce'],
+    [390,844,'light','http://localhost:8056/mailslot/','no-preference']];
+  for(const [width,height,colorScheme,address,reducedMotion] of runs){
+    const pg=await browser.newPage({viewport:{width,height},colorScheme,reducedMotion});
+    pg.setDefaultTimeout(7500);
+    const web=address===home,label=width+'px '+colorScheme+(web?'':' local')+(reducedMotion==='reduce'?' reduced motion':'');
+    const files=[],outside=[];
+    pg.on('pageerror',e=>errors.push(String(e)));
+    pg.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    await pg.route('**/*',r=>{
+      const u=new URL(r.request().url()),name=u.pathname.split('/').pop()||'index.html';
+      if(r.request().url().startsWith(address)&&/^[\w.-]+$/.test(name)){files.push(name);return r.fulfill({path:join(dist,name)});}
+      if(u.hostname==='mailslot.nobosslab.com')return r.fulfill({json:{open:false,now:Date.now()},headers:{'Access-Control-Allow-Origin':'*'}});
+      outside.push(u.href);return r.abort();
+    });
+    await pg.clock.install();
+    await pg.goto(address);
+    const stage=pg.locator('#replay-stage');
+    const at=()=>stage.getAttribute('data-step');
+    const box=s=>pg.$eval(s,e=>{const b=e.getBoundingClientRect();return {top:b.top,bottom:b.bottom};});
+    const seen=async what=>{ // the whole stage comes into view, also on a phone
+      let b;
+      for(let i=0;i<30;i++){b=await box('#replay-stage');if(b.top>=-1&&b.bottom<=height+1)return;await new Promise(go=>setTimeout(go,100));}
+      assert.fail(label+' '+what+': stage from '+Math.round(b.top)+' to '+Math.round(b.bottom));
+    };
+    const wide=()=>pg.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+    const shot=name=>pg.screenshot({path:join(shots,'replay-'+width+'-'+colorScheme+(web?'':'-local')+(reducedMotion==='reduce'?'-still':'')+'-'+name+'.png'),animations:'disabled'});
+    assert.equal(await at(),'0');
+    await shot('0');
+    assert.match(await stage.innerText(),/Invented example/);
+    if(web){
+      // All of it on a desktop screen, its beginning and the warning on a phone.
+      const end=(await box('#not-ready')).bottom;
+      assert.ok(end<=height,label+' warning ends at '+end);
+      assert.ok((await box('#replay-start')).bottom<(await box('#replay-stage')).top);
+      if(width>1000)assert.ok((await box('#other-shop')).bottom<=height,label+' replay fits');
+    }else{
+      assert.ok((await box('#receive')).top<(await box('#replay')).top,'the invoice stays first in the download');
+      assert.ok((await box('#not-ready')).bottom<(await box('#receive')).top,'the warning stays above it');
+    }
+    assert.ok(!files.includes('invoice-credit.png'),'no picture before the button');
+    // Reachable and usable with the keyboard alone.
+    await pg.focus('#replay-start');await pg.keyboard.press('Enter');
+    assert.equal(await at(),'1');await seen('started');
+    const seconds=[7,8,9,8,8];
+    if(reducedMotion==='reduce'){
+      await pg.clock.runFor(60000);
+      assert.equal(await at(),'1','nothing moves by itself');
+      assert.equal(await pg.innerText('#replay-toggle'),'Play');
+    }else{
+      assert.equal(await pg.innerText('#replay-toggle'),'Pause');
+      await pg.clock.runFor(500);
+      for(let n=1;n<=5;n++){ // half a second into every step, 40 seconds in all
+        assert.equal(await at(),String(n),label+' step '+n);
+        await pg.clock.runFor(seconds[n-1]*1000);
+      }
+      assert.equal(await at(),'6',label+' ends with the summary');
+      assert.equal(await pg.innerText('#replay-toggle'),'Replay');
+      await pg.click('#replay-toggle');
+      assert.equal(await at(),'1');await seen('played again');
+      await pg.clock.runFor(2000);
+      // A reader who opens a transaction finds the same step when they come back.
+      await pg.evaluate(()=>document.querySelector('#replay-stage a').addEventListener('click',e=>e.preventDefault(),{once:true}));
+      await pg.click('#replay-stage a[href*="0x9cbfA83B"]');
+      assert.equal(await pg.innerText('#replay-toggle'),'Play');
+      await pg.click('#replay-toggle');await pg.click('#replay-toggle');await pg.clock.runFor(60000);
+      assert.equal(await at(),'1','pause holds');
+    }
+    const texts={1:/You ask for 5 USDT[\s\S]*0 USDT[\s\S]*No payment yet/,2:/Your client pays[\s\S]*23:47:12 UTC[\s\S]*5 USDT/,
+      3:/The slot forwards[\s\S]*23:47:27 UTC[\s\S]*names your Zcash address[\s\S]*without a click/,
+      4:/shielded pool[\s\S]*23:49:03 UTC[\s\S]*Nothing after that[\s\S]*0\.00580447 ZEC[\s\S]*111 seconds/,
+      5:/NoirWallet shows 0\.005804 ZEC[\s\S]*4\.74 USD[\s\S]*Gas was extra/,
+      6:/can still learn[\s\S]*Zcash address[\s\S]*slot twice[\s\S]*cannot read[\s\S]*ZEC balance[\s\S]*public again/};
+    await pg.click('#replay-back');assert.equal(await at(),'0');
+    assert.equal(await pg.evaluate(()=>document.activeElement.id),'replay-start');
+    await pg.keyboard.press('Enter');await seen('started again');await pg.click('[data-go="1"]');
+    const tops=new Set();
+    for(let n=1;n<=6;n++){
+      assert.equal(await at(),String(n));
+      assert.match(await stage.innerText(),texts[n],label+' step '+n);
+      assert.ok(await wide(),label+' step '+n+' is wider than the screen');
+      assert.equal(await stage.locator('[aria-current="step"]').count(),n<6?1:0);
+      if(n<6)tops.add(await pg.evaluate(()=>Math.round(document.getElementById('replay-back').getBoundingClientRect().top-document.getElementById('replay-stage').getBoundingClientRect().top)));
+      if(n===5&&web){
+        await pg.waitForFunction(()=>document.getElementById('replay-wallet').complete);
+        assert.equal(await pg.$eval('#replay-wallet',e=>e.naturalWidth),401);
+        assert.ok(await pg.$eval('#replay-wallet',e=>e.clientWidth>=280),label+' picture is large enough to read');
+      }
+      const inside=await box('#replay-stage');
+      assert.ok(inside.bottom-inside.top<=height+(n<6?0:60),label+' step '+n+' fits one screen: '+Math.round(inside.bottom-inside.top)+'px');
+      await stage.evaluate(e=>e.scrollIntoView({block:'nearest'}));
+      await shot(String(n));
+      if(n<6)await pg.click('#replay-next');
+    }
+    assert.equal(tops.size,1,label+' the buttons must not move: '+[...tops].join());
+    assert.ok(await pg.isHidden('#replay-next'));
+    assert.equal(await pg.evaluate(()=>document.activeElement.id),'replay-toggle','the focus stays on a button');
+    await pg.click('#replay-back');assert.equal(await at(),'5');await seen('back from the summary');
+    for(const n of [3,1,5,2,4]){await pg.click('[data-go="'+n+'"]');assert.equal(await at(),String(n));}
+    assert.equal(files.includes('invoice-credit.png'),web,label+' wallet picture');
+    assert.deepEqual(outside,[],label+' the replay asks nobody');
+    // The links of the summary reach their places.
+    await pg.click('#replay-next');await pg.click('#replay-next');
+    for(const id of ['why-noir','receive','public']){
+      await pg.click('#replay-stage a[href="#'+id+'"]');
+      assert.equal(new URL(pg.url()).hash,'#'+id);
+      assert.ok((await box('#'+id)).top<height,id);
+    }
+    if(web)await pg.locator('#why').screenshot({path:join(shots,'why-'+width+'-'+colorScheme+'.png')});
+    await pg.evaluate(()=>scrollTo(0,0));
+    await pg.click('#other-shop a');
+    assert.equal(new URL(pg.url()).hash,'#report');
+    await pg.close();
+    console.log('PASS '+label+' replay, played and stepped.');
   }
   assert.deepEqual(errors,[]);
 } finally { await browser.close(); }
