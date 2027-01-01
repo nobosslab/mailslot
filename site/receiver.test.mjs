@@ -109,8 +109,8 @@ try {
   await start();
   for (const width of [360,1280]) {
     const pg = await tab(false,width);
-    assert.match(await pg.innerText('#once-intro'), /Try our example.*No gas or fees.*example addresses to 1Click/);
-    assert.match(await pg.innerText('#once-setup'), /To receive money.*Node 22.*backup address.*BNB wallet.*swap fees and BNB gas/);
+    assert.match(await pg.innerText('#once-intro'), /Free preview.*1Click.*example addresses/);
+    assert.match(await pg.innerText('#once-setup'), /Node 22.*backup address.*BNB wallet.*fees and gas/);
     assert.ok(await pg.evaluate(()=>{
       const view=id=>document.getElementById(id).getBoundingClientRect();
       return view('once-amount').bottom<=view('once-sample').top &&
@@ -126,7 +126,7 @@ try {
     assert.match(await pg.innerText('#once-table'), /0\.00986235 ZEC/);
     assert.match(await pg.innerText('#once-table'), /0\.27 USD/);
     assert.ok(await pg.isHidden('#once-preview'));
-    assert.equal(await pg.locator('#compare a').getAttribute('href'), '#paid-example');
+    assert.equal(await pg.locator('#compare a').getAttribute('href'), 'checks.html#rounding');
     assert.ok(await pg.$eval('#once-terms', e => e.getBoundingClientRect().top < 80));
     assert.match(await pg.innerText('#once-table'), /0\.00009 BNB/);
     assert.equal(await pg.isVisible('#once-arm'),false);
@@ -134,22 +134,26 @@ try {
     await pg.click('#once-rehearse');
     assert.match(await pg.innerText('#once-play'),/Example only/);
     assert.equal(await pg.innerText('#once-due'), '8.091354 USDT');
-    assert.match(await pg.innerText('#once-play'), /Two transfers/);
+    assert.match(await pg.innerText('#once-play'), /Multiple transfers/);
     assert.match(await pg.innerText('#once-play'), /earlier payment deadline with time zone/);
     assert.match(await pg.innerText('#once-table'), /Receiver minimum[\s\S]*Only the receiver on your computer enforces this.*lower rate/);
-    assert.match(await pg.innerText('#paid-example'), /keeper script/);
-    assert.match(await pg.innerText('#paid-example'), /8\.091354190617729032 USDT/);
-    assert.match(await pg.innerText('#compare'), /rounded.*six decimal places/);
-    assert.match(await pg.innerText('#paid-example'), /exceed that invoice and stop it/);
-    assert.match(await pg.innerText('#paid-example'), /simulated funds.*separate 5 USDT invoice.*mainnet/);
-    assert.match(await pg.innerText('#risk'), /one automatic invoice.*own 5 USDT/);
-    assert.equal(await pg.locator('#paid-example a[href="#pay"]').count(), 1);
-    await pg.click('#once-help summary');
+    assert.match(await pg.innerText('#compare'), /exact amount.*Rounding the amount.*stop/);
+    assert.match(await pg.innerText('#risk'), /small sum.*2.2–2.4%/);
+    assert.equal(await pg.locator('#shop-start a[href="setup.html#once-help"]').count(),1);
     await picture(pg,'rehearsal-'+width);
     await pg.fill('#once-amount','1');
     assert.ok(await pg.isHidden('#once-terms'));
     await pg.click('#once-sample');
     assert.match(await pg.innerText('#once-error'),/between 2 and 25/);
+    await pg.click('#own a[href="checks.html#paid-example"]');
+    await pg.waitForURL('**/checks.html#paid-example');
+    assert.match(await pg.innerText('#paid-example'), /keeper script/);
+    assert.match(await pg.innerText('#paid-example'), /8\.091354190617729032 USDT/);
+    assert.match(await pg.innerText('#paid-example'), /overpay that invoice and stop/);
+    assert.equal(await pg.locator('#paid-example a[href="./#pay"]').count(),1);
+    await pg.goto(publicBase+'setup.html#once-help');
+    assert.match(await pg.innerText('#once-help'), /SHA-256.*|published checksum/);
+    assert.match(await pg.innerText('#once-help'), /unencrypted key/);
     await pg.close();
   }
   assert.equal(dry.length,2);

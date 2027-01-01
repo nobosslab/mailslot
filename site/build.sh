@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the demo pages into site/dist: index.html, proof.html, style.css, the pictures and the clip, app.js with viem
+# Builds the demo pages into site/dist: invoice, checks, shop, setup, proof, style.css, the pictures and the clip, app.js with viem
 # bundled in, and licenses.txt, the licences of everything that went into app.js. All paths are relative.
 # Needs bun and the project's node_modules (npm install in the project folder).
 set -eu
@@ -21,7 +21,7 @@ for (const d of [...dirs].sort()) {
   out += `\n---------- ${p.name} ${p.version} (${p.license})\n\n${readFileSync(`${d}/${f}`, "utf8")}`;
 }
 writeFileSync("site/dist/licenses.txt", out);')
-cp "$here/index.html" "$here/shop.html" "$here/proof.html" "$here/style.css" "$here/card.png" "$here/clip.mp4" "$here/clip.jpg" "$here/dist/"
+cp "$here/index.html" "$here/checks.html" "$here/setup.html" "$here/shop.html" "$here/proof.html" "$here/style.css" "$here/card.png" "$here/clip.mp4" "$here/clip.jpg" "$here/dist/"
 node "$here/release.mjs"
 # Hosted evidence. The offline download keeps its existing assets.
 cp "$here/invoice.mp4" "$here/invoice-balance.png" "$here/invoice-credit.png" "$here/dist/"

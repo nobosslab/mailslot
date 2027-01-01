@@ -6,12 +6,13 @@ import {sample} from './saved-fixture.mjs';
 import {RECEIPTS} from './records.mjs';
 const read = f=>readFileSync(new URL(f,import.meta.url),'utf8');
 
-test('a separate read-only check on the first page, also linked from the payment log',()=>{
-  const html=read('index.html');
+test('a read-only check on its own page, linked from the invoice and payment log',()=>{
+  const html=read('checks.html');
   for(const id of ['verify-receipt','verify-bnb','verify-control','verify-status','verify-zcash','verify-result'])
     assert.ok(html.includes('id="'+id+'"'),'missing '+id);
-  assert.ok(html.includes('href="#verify"'));
-  assert.ok(read('proof.html').includes('index.html#verify'));
+  assert.ok(html.includes('href="./#verify"'));
+  assert.ok(read('index.html').includes('href="checks.html#rounding"'));
+  assert.ok(read('proof.html').includes('checks.html#rounding'));
   assert.ok(html.includes('id="try-ours"'),'keep the separate quote check');
   assert.match(html,/0\.00007 ZEC/);
   assert.ok(!html.includes('unsafe-inline'));
@@ -139,16 +140,17 @@ test('the button clears stale results and cannot start another check mid-read',a
   assert.doesNotMatch($('verify-control').textContent,/Rejected as expected/);
 });
 
-test('the first public proof is the shop invoice, with the older rounding check kept separate',()=>{
-  const text=read('index.html');
+test('the manual invoice and rounding tests remain distinct and accessible',()=>{
+  const text=read('checks.html');
   for(const id of ['verify-shop','shop-bnb','shop-status','shop-bridge','shop-zcash','shop-result','shop-summary','shop-limits','rounding'])
     assert.equal(text.split('id="'+id+'"').length,2,id);
-  assert.ok(text.indexOf('id="verify-shop"')<text.indexOf('download="mailslot.mjs"'));
-  for(const snippet of ['108 seconds','both shop and customer','1.74 USD','1.84 USD','Gas was extra',
-    'Separate payout','5 USDT','href="#rounding"','href="proof.html#invoice-amounts"'])assert.ok(text.includes(snippet),snippet);
+  assert.ok(text.indexOf('id="verify-shop"')<text.indexOf('id="verify-receipt"'));
+  assert.ok(text.includes('id="manual-invoice" open'));
+  for(const snippet of ['108 seconds','paying ourselves','$1.74','$1.84','Gas cost extra',
+    'Separate payout','5 USDT','id="rounding"','href="proof.html#invoice-amounts"'])assert.ok(text.includes(snippet),snippet);
   const proof=read('proof.html');
-  for(const snippet of ['index.html#verify','index.html#rounding','135 seconds','0.00012000 ZEC',
-    '1.83 USD','794.36 USD','0.0000321061 BNB','id="invoice-amounts"'])assert.ok(proof.includes(snippet),snippet);
+  for(const snippet of ['checks.html#verify-shop','checks.html#rounding','135 seconds','0.00012000 ZEC',
+    '$1.83','$794.36','0.0000321061 BNB','id="invoice-amounts"'])assert.ok(proof.includes(snippet),snippet);
 });
 
 test('both BNB blocks, exact transfers, amounts, fees, dates and public pool movement must match',async()=>{
@@ -229,14 +231,15 @@ test('the 12,000 zats depend on one particular withdrawal, allowance, relay and 
 test('the 5 USDT automatic invoice is first, with manual and rounding checks still accessible',()=>{
   const text=read('index.html');
   for(const id of ['verify-auto','auto-bnb','auto-status','auto-bridge','auto-zcash','auto-result',
-                   'auto-summary','auto-limits','auto-watch','auto-film','manual-invoice'])
+                   'auto-summary','auto-limits','auto-watch','auto-film'])
     assert.equal(text.split('id="'+id+'"').length,2,id);
-  assert.ok(text.indexOf('id="verify-auto"')<text.indexOf('id="verify-shop"'));
-  for(const snippet of ['15 seconds','111 seconds','4.74 USD','0.005804 shielded ZEC','7,000 fewer zats',
+  assert.ok(text.indexOf('id="verify-auto"')<text.indexOf('href="checks.html#manual-invoice"'));
+  assert.ok(text.indexOf('id="verify-auto"')<text.indexOf('download="mailslot.mjs"'));
+  for(const snippet of ['15 seconds','111 seconds','$4.74','0.005804 ZEC','0.00007 ZEC',
     'invoice.mp4','invoice-credit.png','proof.html#attempt-7'])assert.ok(text.includes(snippet),snippet);
   const proof=read('proof.html');
-  for(const snippet of ['id="attempt-7"','0.00580447 ZEC','605,447','22,000 − 15,000','822.64 USD',
-    '0.0000637153 BNB','invoice-balance.png','23:49:03 UTC','We hid the local date'])assert.ok(proof.includes(snippet),snippet);
+  for(const snippet of ['id="attempt-7"','0.00580447 ZEC','605,447','22,000 − 15,000','$822.64',
+    '0.0000637153 BNB','invoice-balance.png','23:49:03','We removed the local date'])assert.ok(proof.includes(snippet),snippet);
   for (const page of [text,proof]) {
     assert.doesNotMatch(page,/UTC\s*[+−-]\s*\d|\d{2}:\d{2}:\d{2}\s*[+−-]\d{2}:?\d{2}/i);
     for(const asset of ['invoice.mp4','invoice-credit.png']) assert.ok(page.includes(asset+'?v=2'));
@@ -326,15 +329,17 @@ test('the replay repeats the saved Dec 28 record and keeps its limits in sight',
   const {AUTO}=await import('./receipt.mjs');
   const text=read('index.html'), from=text.indexOf('<section id="replay"'), part=text.slice(from,text.indexOf('</section>',from));
   assert.ok(from>0 && from<text.indexOf('<section id="verify"'));
-  for(const id of ['replay','replay-start','replay-stage','replay-back','replay-toggle','replay-next','replay-clock','replay-wallet','not-ready','other-shop','why-noir','page-head'])
+  for(const id of ['replay','replay-start','replay-stage','replay-back','replay-toggle','replay-next','replay-clock','replay-wallet','not-ready','report','why-noir','page-head'])
     assert.equal(text.split('id="'+id+'"').length,2,id);
   for(const tx of ['bscscan.com/tx/'+AUTO.attempt.paidHash,'bscscan.com/tx/'+AUTO.hash,'cipherscan.app/tx/'+AUTO.zcash,'bscscan.com/address/'+AUTO.slot])
     assert.ok(part.includes(tx),tx);
   const utc=s=>new Date(s*1000).toISOString().slice(11,19), zec=z=>(Number(z)/1e8).toFixed(8);
   for(const fact of [utc(AUTO.paidAt),utc(AUTO.sentAt),(AUTO.zecAt-AUTO.paidAt)+' seconds',zec(AUTO.pool)+' ZEC',zec(AUTO.attempt.minimum)+' ZEC',
     AUTO.zecHeight.toLocaleString('en-US'),AUTO.ua.slice(0,6)+'...'+AUTO.ua.slice(-6),'0.005804 ZEC'])assert.ok(part.includes(fact),fact);
-  for(const said of ['Invented example','Our own money. We played both sides.','not ready to hold other people’s money','No outside audit',
-    'BNB Chain and 1Click publish it','if you use a slot twice','we were the customer'])assert.ok(part.includes(said),said);
+  for(const said of ['Invented example','We paid ourselves 5 USDT','Unaudited demo','Use only your own money',
+    'BNB Chain and 1Click publish it','if you use a slot twice'])assert.ok(part.includes(said),said);
+  assert.ok(text.includes('We invited the seller'));
+  assert.ok(part.indexOf('Unaudited demo')<part.indexOf('id="replay-start"'));
   const app=read('app.js');
   assert.equal(AUTO.sentAt-AUTO.paidAt,15);
   assert.ok(app.includes('const after = { 2: 0, 3: 15, 4: 111 }'));

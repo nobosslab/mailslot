@@ -7,9 +7,9 @@
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=shop">
+<link rel="stylesheet" href="style.css?v=invoice01">
 <title>Take one payment · Mailslot</title>
-<script type="module" src="app.js?v=shop"></script>
+<script type="module" src="app.js?v=invoice01"></script>
 </head>
 <body class="shop">
 <header class="wrap">
@@ -21,7 +21,7 @@
   </ol>
 </header>
 <main class="wrap">
-  <p class="note" id="not-ready"><strong>A demonstration, not ready to hold other people’s money.</strong> That is the verdict of our own review. No outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. One real payment has gone through this page, <a href="proof.html#attempt-6">2 USDT between two wallets of ours</a> on December 28. Do the same first: pay a small invoice from a second wallet of yours. <a href="proof.html#review">What the reviews found</a></p>
+  <p class="note" id="not-ready"><strong>Unaudited demo. Use only a small amount of your own money.</strong> In four examples we estimated a possible 2.2–2.4% forwarder fee. We haven’t seen it charged live. <a href="proof.html#attempt-6">See our 2 USDT test payment</a>. <a href="proof.html#review">What our reviews found</a></p>
   <div class="note" id="notice" role="status" tabindex="-1">Open the local link printed by Mailslot. If the page does not load, check the terminal and reopen that link.</div>
   <section id="write" hidden>
     <h2>What does the customer owe?</h2>
@@ -39,10 +39,10 @@
       <p class="hint">Or paste from Receive → Shielded Address in your Zcash wallet. Never enter recovery words or a private key.</p>
       <label for="spare">Fresh backup address you control</label>
       <input id="spare" placeholder="0x…" autocomplete="off" spellcheck="false" autocapitalize="off">
-      <p class="hint"><strong>The backup can withdraw the entire balance.</strong> Paste your own BNB address or use NoirWallet above. Changing either address changes the slot.</p>
+      <p class="hint"><strong>The backup can withdraw the entire balance.</strong> Paste your own BNB address or use NoirWallet above. A different backup or Zcash address gives your customer a different payment address.</p>
       <p class="note">Both addresses, gas wallet, payment and amounts can become public. Reuse links payments. 1Click sees both ends, supplies the prices and holds funds during the swap. <a href="index.html#public">Privacy limits</a></p>
       <button type="submit" id="preview">Check gas and preview costs</button>
-      <p class="small">Connect your BNB wallet on network 56 with 0.00009 BNB for gas. This checks addresses, balances and a dry quote. Nothing signed or sent.</p>
+      <p class="small">Connect your BNB wallet on network 56 with 0.00009 BNB for gas. Check addresses, balances and the estimated swap price. Nothing signed or sent.</p>
     </form>
   </section>
   <section id="review" hidden>
@@ -113,7 +113,7 @@
       <li><strong>Wallet or swap stuck.</strong> Check the gas wallet transaction, then the deposit with 1Click. A refund may come back to the slot less a fee. Contact 1Click for a failed or missing payout. Do not retry on a timeout.</li>
       <li><strong>Before releasing goods.</strong> Verify the customer and the shielded note in your Zcash wallet. A balance or service status alone is insufficient.</li>
     </ul>
-    <p class="small">1Click terms and screening apply. No outside audit. We charge no service fee and forward only our own slot. <a href="index.html#public">What stays public</a> · <a href="index.html#once-help">Automatic option</a> · <a href="licenses.txt">Licences</a></p>
+    <p class="small">1Click terms and screening apply. No outside audit. We charge no service fee and forward only our own slot. <a href="index.html#public">What stays public</a> · <a href="setup.html#once-help">Automatic option</a> · <a href="licenses.txt">Licences</a></p>
   </section>
 </main>
 </body>

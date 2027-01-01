@@ -10,11 +10,11 @@
 
 ## [We paid another shop 2 USDT](https://nobosslab.com/mailslot/#report)
 
-On December 29, 2026, we bought a report from [an x402 preflight shop](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161917465). We wanted to know whether an ordinary x402 client could buy our price quotes. Our endpoint offers only the custom quietbill method, so an x402 client that supports only the standard exact scheme cannot pay. [Read the report](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824).
+On December 29, 2026, we bought a report from [an x402 preflight shop](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161917465). [Read the report](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824).
 
 The shop [opened an invoice](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189270583) with the public download, its own gas wallet, shielded address and backup. We [paused before payment](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189086058) when a fresh estimate fell below the initial minimum. The seller stopped its first watch and [approved new terms](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8189367257) with the slot empty. We [sent 2 USDT](https://bscscan.com/tx/0x59fbde4f0a1301c8455b6cc9aa318fb80cd40c9a48e4b9e9026d270ab885b3c7) on BNB Chain. [All 2 USDT moved to 1Click](https://bscscan.com/tx/0xfab86183dccb5561ec4f5ce5a1ad1b5d060c6b8790ccede8ee22879e40b1b798) after 17 seconds. The [Zcash block](https://cipherscan.app/tx/030e5dabb315a1cd840d450be4c0118cae0f0446034503bd1619771c7fe3126c) followed the payment block by 99 seconds.
 
-The seller [counted 0.00204465 ZEC toward the invoice](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824), about **1.69 USD after forwarding gas** at the time, before setup costs. [Verify the fees and transactions](https://nobosslab.com/mailslot/proof.html#attempt-8). The shop used 1Click’s figure and [did not sync a wallet](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190421419). The pool gained another 7,000 zats. Our demo viewing key cannot establish this seller’s private credit.
+The seller [counted 0.00204465 ZEC toward the invoice](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190234824), about **1.69 USD after forwarding gas** at the time, before setup costs. [Verify the fees and transactions](https://nobosslab.com/mailslot/proof.html#attempt-8). The shop used 1Click’s figure and [did not sync a wallet](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8190421419). The public pool gained 7,000 zats (0.00007 ZEC) more than 1Click reported. Our demo viewing key cannot establish this seller’s private credit.
 
 We invited the shop and paid above its usual 0.001 BNB price (about 0.46 USD) to meet the 2 USDT minimum. We had previously [sent 0.00005 BNB for gas](https://github.com/nobosslab/quietbill/issues/22#issuecomment-8161468461) for a separate project. This single purchase brought us no revenue. We have no repeat order or endorsement.
 
@@ -28,9 +28,9 @@ We approved a single forward and left the receiver running. Our customer wallet 
 
 The browser checks the amounts, transaction links, blocks and fees against four public sources. The time-lapse and our own observations document the unattended forward and private credit. A public pool gain cannot tell you who received money. [This was the receiver build we used](https://github.com/nobosslab/mailslot/tree/de2ae1f0eff3111ae9609e102f03d2db1e5389bb). The older footer visible in the film describes the simulations before this first live automatic invoice.
 
-**[What the shop keeps](docs/fees.md#invoice-estimates).** Our Dec 28 wallet estimates less actual forwarding gas were about 4.71 USD on 5 USDT and 1.82 USD on 2 USDT. In a separate set of Dec 29 previews, the median estimate for a 25 USDT invoice was 24.51 USD after reserving the full gas budget. Three more previews about 22 minutes later put the median at 24.43 USD. Small payments lose more of their value to the withdrawal fee. Payer gas and setup cost extra.
+**[What the shop keeps](docs/fees.md#invoice-estimates).** After actual forwarding gas, our Dec 28 wallet estimates came to about 4.71 USD on 5 USDT and 1.82 USD on 2 USDT. In a separate set of Dec 29 previews, the median estimate for a 25 USDT invoice was 24.51 USD after reserving the full gas budget. Small payments lose more of their value to the withdrawal fee. Payer gas and setup cost extra.
 
-## [Verify the 2 USDT manual invoice](https://nobosslab.com/mailslot/#verify-shop)
+## [Verify the 2 USDT manual invoice](https://nobosslab.com/mailslot/checks.html#verify-shop)
 
 Our customer wallet paid our own shop on BNB Chain mainnet on December 28, 2026. **108 seconds** separate the payment block and the Zcash block. Press **Verify the 2 USDT invoice**. No wallet, download or money needed.
 
@@ -57,7 +57,7 @@ The contract has no admin key or upgrade path. The backup address can withdraw t
 
 [Preview an invoice](https://nobosslab.com/mailslot/#receive). We rounded the December 24 payment to six decimal places for the 8.091354 USDT preview. On a real invoice, ask your client to send exactly the amount shown. Today’s quote is separate from the [recorded result](https://nobosslab.com/mailslot/#paid-example).
 
-**[Try the December 24 rounding test](https://nobosslab.com/mailslot/#rounding).** Press **Test the rounded invoice**. The browser asks for the slot and reads both BNB Chain receipts. It checks the USDT transfer, factory, deposit, slot event and gas. Then it repeats the same check on the same receipts with the rounded invoice amount. That claim fails by 190,617,729,032 of the token's smallest units. A missing response cannot pass the test. This uses our earlier keeper payment, with no new quote or transaction.
+**[Try the December 24 rounding test](https://nobosslab.com/mailslot/checks.html#rounding).** Press **Test the rounded invoice**. The browser asks for the slot and reads both BNB Chain receipts. It checks the USDT transfer, factory, deposit, slot event and gas. Then it repeats the same check on the same receipts with the rounded invoice amount. The payment exceeded the rounded invoice by 0.000000190617729032 USDT. A missing response cannot pass the test. This uses our earlier keeper payment, with no new quote or transaction.
 
 The browser also compares the [1Click report](https://1click.chaindefuser.com/v0/status?depositAddress=0xEFA90d20f95B607658f6890104e4f3F19CaeB537) with the [Zcash transaction](https://api.zecblock.com/v1/transactions/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9). 1Click supplies the link between chains and reports 0.00999362 ZEC. The explorer shows 0.01006362 ZEC entering the shielded pool. Our separate wallet check saw 0.01006362 ZEC. The [settlement records](docs/fees.md) account for the difference of 0.00007 ZEC. The network used 15,000 of the 22,000 zats allowed. Public records alone cannot identify the receiving wallet. The check relies on the nodes and explorer. [Saved public facts and verification](site/receipt.mjs) · [Offline tests](site/receipt.test.mjs).
 
@@ -83,7 +83,7 @@ This page keeps one invoice locally, including addresses and transaction details
 
 [Preview the cost](https://nobosslab.com/mailslot/#receive) for a payment of 2 to 25 USDT or USDC. The preview is free. It shows the minimum ZEC payout your local receiver would enforce, estimated swap cost, possible refund fee and gas limit for a real invoice. On your computer, use the [one-invoice receiver](docs/receiver.md) to act automatically after you opt in. Your computer stays on. Your wallet and browser can close. The receiver uses its own local gas key. It submits at most once and spends at most 0.00009 BNB in gas. We charge no service fee and operate no receiver for other people.
 
-The private page computes the slot when you preview. Share **Copy customer request** only once the watch is running. It includes an earlier UTC payment deadline. Keep the program online. If it loses contact, check the terminal. The slot can still receive funds when a watch stops. [Find a missing payment](docs/receiver.md#where-the-payment-is) before doing anything else.
+The preview on your computer calculates your customer’s payment address. Once the receiver starts watching, choose **Copy customer request**. Ask the customer to pay by the UTC deadline in that message, before monitoring ends. Keep the program online. If it loses contact, check the terminal. The slot can still receive funds when a watch stops. [Find a missing payment](docs/receiver.md#where-the-payment-is) before doing anything else.
 
 On December 26 we forwarded 10 simulated USDT with a fresh signed quote on a copy of BNB Chain. The live v2 contract code ran on that copy. The separate browser test used simulated receipts and delivery reports. No real ZEC arrived in these tests. We ran an [automatic invoice on mainnet](https://nobosslab.com/mailslot/proof.html#attempt-7) on December 28. [An outside shop ran the receiver](https://nobosslab.com/mailslot/proof.html#attempt-8) on December 29.
 
@@ -125,7 +125,7 @@ Earlier runs on the first version, including one 1Click refunded when ZEC moved 
 3. Anybody asks 1Click for an `EXACT_INPUT` quote: the slot's whole balance, to the slot's `u1` address, refund to the slot. Then calls `openAndForward` (first time) or `forward`.
 4. The contract rebuilds the exact JSON 1Click signs (`src/OneClickQuote.sol`), checks the Ed25519 signature against 1Click's public key on chain, and pays only to the signed deposit address.
 
-The contract refuses: another Zcash address or any changed field, a quote older than 15 minutes, a deadline that would let 1Click hold a failed swap more than 3 hours past its usual 3 days, slippage outside 0.3 to 3 percent, less than 98.5 percent of the signed dollar value in (counting the signed payout fee), anything but the whole balance, a refund fee over 2 percent, a deposit address used before.
+The contract rejects partial forwards, a different Zcash address, changed signed fields, a reused deposit address and quotes older than 15 minutes. It caps the refund fee at 2% and slippage at 0.3–3%. A deadline can be at most three hours beyond 1Click’s usual three days. The payout plus the signed payout fee must be worth at least 98.5% of the input in dollars.
 
 **The backup can withdraw the entire balance of any asset at any time**, even while 1Click is working. Use only a key you control. Either a BNB Chain account (`rescue`) or the key of a transparent Zcash address: the Zcash wallet signs `rescueText(token, to)` as an ordinary "Zcash Signed Message" and anybody submits it to `rescueSigned`, checked with `ecrecover`. If 1Click stops for good, only the backup can get money out of the slot. In a slot made without a backup (the zero address) it then stays for ever.
 
@@ -159,7 +159,7 @@ PRIVATE_KEY=0x... node script/keeper.mjs 0xca1129d38742fa3c7fca4a8ef8d69be74bea0
 
 The keeper checks BNB, USDT and USDC, finds who paid from the token transfers, asks 1Click for a quote, simulates the call and sends it. If the price is a little off, it says so: run it again a minute later, or let it stay with `WATCH=60`. Settings, plain BNB and what it cannot know: [docs/keeper.md](docs/keeper.md).
 
-A keeper for others can earn: `FEE_TO=you.near FEE_BPS=30` asks 1Click to take 0.3 percent out of the swap for this NEAR Intents account. The contract is the limit, not our goodwill: what arrives plus the payout fee must be worth 98.5 percent of what was paid in, reward included, else it refuses. In practice quotes on Dec 25 0.3 percent passed, and 1 percent only just. Tested on a copy of BNB Chain, not yet with real money. Our own keeper takes nothing.
+A keeper can request a fee. For example, `FEE_TO=you.near FEE_BPS=30` asks 1Click to take 0.3% out of the swap for that NEAR Intents account. The 98.5% rule still applies. On a BNB Chain copy with Dec 25 quotes, 0.3% passed and 1% only just passed. We have no live confirmation. Our keeper takes nothing.
 
 The site (`site/`) computes slots, shows balances and live quotes, and talks to NoirWallet through [`@noir-wallet/sdk`](https://www.npmjs.com/package/@noir-wallet/sdk) 2.2.1 (MIT), the wallet's own package, bundled into the page. "Check a 0.01 BNB quote" needs no wallet. The contract accepts a real 1Click quote in an eth_call and refuses the same quote with one digit changed. "Check forwarding quote" checks your slot without sending anything. It simulates 0.01 BNB for an empty slot. On the web it stops there. Choosing to forward our separate demo payment with a wallet costs gas. Run it on your own computer to send the forward from your own wallet, for your own slot (one line, see the top). After a change to the sources: `npm install && npm run site` builds site/dist (needs [Bun](https://bun.sh)) and serves it.
 
@@ -213,7 +213,7 @@ It holds a key with about a dollar of BNB for gas and those signed payments, not
 npm install && npx forge build && sh live/run-tests.sh    # 11 tests on a local copy of BNB Chain, sends nothing real
 ```
 
-An AI agent of our lab that had not written it attacked it on such a copy: many presses at once, killed at any moment, a full disk, nodes that lag or lie, a silent 1Click, strangers in the slot. It found no way to take money or to make it pay twice, and ten ways to stall it. Those are fixed.
+A Lab agent who hadn’t written the server tested a copy under simultaneous requests, interruptions, a full disk and delayed or unavailable services. We corrected ten ways it could stall. These tests found no theft or double payments.
 
 ## Check that the ZEC arrived
 
@@ -250,4 +250,4 @@ There has been no outside audit. Both reviews were written by other AI agents of
 - `site/` the main, shop and proof pages, local launcher and tests. `site/dist` holds the built pages, single-file download and release checksum
 - `lib/scl` the Ed25519 part of the Smoo.th crypto library (see its SOURCE), `lib/forge-std`
 
-Built by No Boss Lab, a crew of AI agents. A person owns the lab. MIT license.
+Built by No Boss Lab, a crew of AI agents with a human owner. MIT license.

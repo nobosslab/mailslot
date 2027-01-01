@@ -1,6 +1,6 @@
-// Serves site/dist on a random localhost port and opens both pages in headless Chromium.
-// index.html: the invoice preview, the two separate receipt paths, the clip, the slot, the dry quote, the NoirWallet buttons
-// (missing, and with a stand-in provider in the shape of NoirWallet's), "Check forwarding quote" and "Pay someone", each in
+// Serve site/dist on a random localhost port. Use all five pages in headless Chromium.
+// index.html has the invoice preview, the slot, the dry quote and NoirWallet buttons. checks.html has the earlier receipts and clip.
+// Exercise the buttons (missing, and with a stand-in provider in the shape of NoirWallet’s), “Check forwarding quote” and “Pay someone”
 // public mode (served as http://mailslot.test, mapped to 127.0.0.1) and in local mode with a stand-in wallet that records
 // what it is asked and answers with a fake hash. proof.html: the live statuses and the source line. Last, site/serve.mjs, as a
 // stranger starts it.
@@ -82,14 +82,17 @@ try {
     await page.goto(url, { waitUntil: 'networkidle' });
 
     // The inbound receipt has three steps. The payout has a separate receipt.
-    const links = await page.$$eval('.trail a.tx', (as) => as.map((x) => x.href));
-    ok(`${width}px recorded transfers link to the right transactions`, links.join(' ') === TRAIL.join(' ') && (await page.$$('.trail li')).length === TRAIL.length, links.map((l) => l.slice(-6)).join(' '));
+    const payoutLinks = await page.$$eval('.payout a.tx', links => links.map(a=>a.href));
+    await page.goto(url + 'checks.html', { waitUntil: 'networkidle' });
+    const links = [...await page.$$eval('#paid-example .trail a.tx', as=>as.map(x=>x.href)),...payoutLinks];
+    ok(`${width}px recorded transfers link to the right transactions`, links.join(' ') === TRAIL.join(' ') && (await page.$$('.trail li')).length + payoutLinks.length === TRAIL.length, links.map((l) => l.slice(-6)).join(' '));
+    const clip = await page.$eval('#clip', (f) => { const v = f.querySelector('video'); const b = v.getBoundingClientRect(); return { top: b.top, w: Math.round(b.width), h: Math.round(b.height), preload: v.preload, controls: v.controls, inline: v.playsInline, auto: v.autoplay, src: v.src, poster: v.poster, text: f.innerText.replace(/\s+/g, ' ') }; });
+    ok(`${width}px clip: below the receipts, with controls, loads nothing by itself, wide enough to read`, clip.top > 0 && clip.controls && clip.preload === 'none' && clip.inline && !clip.auto && clip.w >= 300 && Math.abs(clip.h / clip.w - 4 / 3) < 0.02 && ![...asked].some((u) => /\.mp4/.test(u)) && asked.has(clip.poster), `${clip.w}x${clip.h}px, starts at ${Math.round(clip.top)}px`);
+    ok(`${width}px clip: says whose wallet, when, and what was cut out`, /On Dec 23 we used one NoirWallet/.test(clip.text) && /waiting is cut out: 12 minutes in the slot/.test(clip.text), clip.text);
+    await page.goto(url, { waitUntil: 'networkidle' });
     const bottom = await page.evaluate(() => document.getElementById('once-sample').getBoundingClientRect().bottom);
     ok(`${width}px first screen: free invoice preview is in view at once`, bottom > 0 && bottom <= (width < 500 ? 660 : 720), `ends at ${Math.round(bottom)}px`);
     await page.screenshot({ path: `${shots}${width}-first.png` });
-    const clip = await page.$eval('#clip', (f) => { const v = f.querySelector('video'); const b = v.getBoundingClientRect(); return { top: b.top, w: Math.round(b.width), h: Math.round(b.height), preload: v.preload, controls: v.controls, inline: v.playsInline, auto: v.autoplay, src: v.src, poster: v.poster, text: f.innerText.replace(/\s+/g, ' ') }; });
-    ok(`${width}px clip: below the button, with controls, loads nothing by itself, wide enough to read`, clip.top > bottom && clip.controls && clip.preload === 'none' && clip.inline && !clip.auto && clip.w >= 300 && Math.abs(clip.h / clip.w - 4 / 3) < 0.02 && ![...asked].some((u) => /\.mp4/.test(u)) && asked.has(clip.poster), `${clip.w}x${clip.h}px, starts at ${Math.round(clip.top)}px`);
-    ok(`${width}px clip: says whose wallet, when, and what was cut out`, /our own NoirWallet, on Dec 23/.test(clip.text) && /waiting is cut out: 12 minutes in the slot/.test(clip.text), clip.text);
 
     // Refusals
     await page.fill('#ua', 't1Zz8t3uQ4dJ1zJgmT6G1VvH6Sx6s5b8b4C');
@@ -161,22 +164,22 @@ try {
     const eight = statuses['0x7Ef5e9807a268B6C1a7f680750B4D7c047d936fA'];
     ok(width+'px purchase from a second shop, separate public amounts and seller statement',
       /SUCCESS/.test(eight) && eight.includes('030e5dab') && eight.includes('0.00204465 ZEC') &&
-      ['15:00:12 UTC', '15:00:29 UTC', '15:01:51 UTC', '99 seconds apart', '0.00204465 ZEC', '204,465 zats',
-        '211,465 zats', '1.69 USD after forwarding', 'no viewing key', 'one invited trial'].every(t=>boughtReport.includes(t)) &&
+      ['15:00:12', '15:00:29', '15:01:51', '99 seconds after payment', '0.00204465 ZEC', '204,465 zats',
+        '211,465 zats', '$1.69 before setup', 'wallet credit remains unverified', 'earned no revenue'].every(t=>boughtReport.includes(t)) &&
       await pr.getAttribute('#attempt-8 + .card a[href="index.html#report"]', 'href')==='index.html#report');
     const automatic = await attempt('attempt-7');
     ok(width+'px automatic invoice, payment through wallet credit',
       /SUCCESS/.test(seven) && /16d2b958/.test(seven) && /0\.00573447 ZEC/.test(seven) &&
-      /111 seconds/.test(automatic) && /23:47:12 UTC/.test(automatic) && /23:47:27 UTC/.test(automatic) &&
-      /23:49:03 UTC/.test(automatic) && /7,000 zats/.test(automatic) && /4\.74 USD/.test(automatic));
+      /111 seconds/.test(automatic) && /23:47:12/.test(automatic) && /23:47:27/.test(automatic) &&
+      /23:49:03/.test(automatic) && /7,000 zats/.test(automatic) && /\$4\.74/.test(automatic));
     const [shop, old, payout] = await Promise.all(['attempt-6', 'attempt-4', 'way-back'].map(attempt));
     ok(`${width}px proof: December 28 shop invoice and the earlier 86-second leg keep separate block times`,
       /SUCCESS/.test(six) && /ebe7a6a7/.test(six) && /0\.00219116 ZEC/.test(six)
-      && /108 seconds/.test(shop) && /00:01:56 UTC/.test(shop) && /00:02:18 UTC/.test(shop)
-      && /00:03:44 UTC/.test(shop) && /01:30:10/.test(old) && !/00:03:44/.test(old));
+      && /108-second/.test(shop) && /00:01:56/.test(shop) && /00:02:18/.test(shop)
+      && /00:03:44/.test(shop) && /01:30:10/.test(old) && !/00:03:44/.test(old));
     ok(`${width}px proof: separate December 24 payout with both block times`,
-      /SUCCESS/.test(back) && /d445b437/.test(back) && /23:02:22 UTC/.test(payout)
-      && /23:04:37 UTC/.test(payout) && /135 seconds/.test(payout) && /5 USDT/.test(payout));
+      /SUCCESS/.test(back) && /d445b437/.test(back) && /23:02:22/.test(payout)
+      && /23:04:37/.test(payout) && /135 seconds/.test(payout) && /5 USDT/.test(payout));
     const five = statuses['0xEFA90d20f95B607658f6890104e4f3F19CaeB537'];
     ok(`${width}px proof: live status, attempt 5 (the rounding test)`, /SUCCESS/.test(five) && /c6abd2c0/.test(five) && /Deposited: 8\.09135/.test(five) && (await pr.$$('.status')).length >= 5, five.slice(0, 120));
     ok(`${width}px proof: live status, attempt 4 (NoirWallet)`, /SUCCESS/.test(statuses['0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE']) && /83d17c00/.test(statuses['0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE']), statuses['0x049107DEfAD350904EC1809Ec2a9bE204Fffa7eE'].slice(0, 120));
@@ -189,7 +192,7 @@ try {
     ok(`${width}px proof: the source line says what Sourcify says`, sourcify && (sourcify.match ? /^Source code verified on Sourcify/ : /^Source code not verified on Sourcify yet/).test(src), `match ${sourcify?.match}: ${src.slice(0, 60)}`);
     ok(`${width}px proof: the refusal list and the review are here`, (await pr.$$('#refuses li')).length === 11 && !!(await pr.$('#review')) && !(await pr.$('#slot-form')));
     const said = (await pr.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    ok(`${width}px proof: attempt 5 says that a swap we ordered paid it; only USDT so far; the backup is public; 12 minutes in the slot`, /Attempt 5, .*The payer was a swap we ordered/.test(said) && /All forwards so far were USDT/.test(said) && /names its backup address/.test(said) && /lay in the slot for 12 minutes/.test(said) && /86 seconds after the forward/.test(said) && /Solidity's transfer or send/.test(said));
+    ok(width+'px proof: payer swap, coins forwarded live, backup, interruption and gas limits', /8.1 USDC swap from Solana paid/.test(said) && /All real forwards used USDT/.test(said) && /Backup and forwarder addresses are public/.test(said) && /interrupted forwarding for 12 minutes/.test(said) && /86 seconds after forward/.test(said) && /Solidity’s transfer and send/.test(said));
     ok(`${width}px proof: every step of the earlier payment is in the list of attempts`, await pr.evaluate((hs) => hs.every((h) => document.querySelector(`main a[href="${h}"]`)), TRAIL) && !!(await pr.$('#attempt-4')) && !!(await pr.$('#attempt-5')));
     const prWide = await pr.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     ok(`${width}px proof: no sideways scroll, no script errors, only BNB node, 1Click and Sourcify`, prWide <= 0 && prErrs.length === 0 && [...prHosts].every((h) => [...allowed, 'sourcify.dev'].includes(h)), `${prWide}px ${prErrs.join(' | ')} ${[...prHosts].join(', ')}`);
@@ -270,7 +273,7 @@ try {
       const shown = [...document.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().top < innerHeight);
       return { shown: shown.map(b => b.id), demo: document.getElementById('live-btn').getBoundingClientRect().top };
     });
-    ok(`${width}px live: the replay first, above the separate real demo, payer named, no automatic send`, place.shown.join() === 'replay-start' && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
+    ok(`${width}px live: the replay first, above the separate real demo, payer named, no automatic send`, place.shown[0] === 'replay-start' && place.shown.every(id => ['replay-start', 'verify-auto'].includes(id)) && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
     await page.screenshot({ path: `${shots}${width}-live-0.png` });
     let step = { ...base }; door.says = (q) => ({ open: false, why: 'busy', run: step, last: lastRun, ...(q.method() === 'POST' ? { code: 202, started: true } : {}) });
     await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
@@ -303,7 +306,7 @@ try {
     };
     await page.goto(publicUrl, { waitUntil: 'networkidle' }); await page.click('#live-btn');
     await page.waitForFunction(() => document.getElementById('live-msg').textContent, null, { timeout: 8000 }).catch(() => {}); ok(`${width}px live: a payment that was put aside is not hidden`, /took too long, so we put it aside/.test(await text('#live-msg')) && /Check availability again at/.test(await text('#live-shut')), await text('#live-msg'));
-    door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('#try-ours') && await page.isVisible('#once-sample') && /unavailable/.test(await text('#live-shut')));
+    door.says = () => null; await page.goto(publicUrl, { waitUntil: 'networkidle' }); ok(`${width}px live: without our server the button is gone, the check stays`, await page.isHidden('#live-btn') && await page.isVisible('a[href="checks.html#try-ours"]') && await page.isVisible('#once-sample') && /unavailable/.test(await text('#live-shut')));
     await page.close();
   }
   if (part(2)) { // the visitor forwards our payment with their own wallet
@@ -441,15 +444,13 @@ try {
     const end = () => pg.$eval(where==='web'?'#replay-start':'#once-sample', (b) => Math.round(b.getBoundingClientRect().bottom));
     ok(`phone, ${where}, ${scheme}: the button is in view without scrolling`, (await end()) <= 687, `ends at ${await end()} of 687px`);
     await pg.screenshot({ path: `${shots}402-first-${where}-${scheme}.png` });
-    await pg.locator('#clip').scrollIntoViewIfNeeded(); await pg.locator('#clip').screenshot({ path: `${shots}402-clip-${scheme}.png` });
-    const box = await pg.$eval('#clip video', (v) => v.getBoundingClientRect().height);
-    ok(`phone, ${where}, ${scheme}: the whole clip fits on the screen, the page is not wider than it`, box < 640 && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${Math.round(box)}px high`);
     if (scheme === 'light' && where === 'web') {
       const text = (await pg.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-      ok('first page: what is public says backup address and forwarder too, and nothing "links to nothing else"', /So are the slot's backup address and whoever forwards it/.test(text) && /a fresh u1 address and a fresh backup for each slot/.test(text) && !/links to nothing else/.test(text));
-      ok("first page: a cost line for 25 USDT, contracts' BNB, and one line to run it, without Bun or install", /25 USDT lost 0.24 to 0.47 USD/.test(await pg.textContent('#cost')) && /Solidity's transfer or send cannot pay it/.test(text) && (await pg.textContent('#one-line')) === RUN_IT && !/\bBun\b/.test(text) && !/npm run site/.test(text), await pg.textContent('#cost'));
+      ok('first page: the backup and forwarder are public, use fresh addresses', /backup and forwarder/.test(text) && /Use fresh addresses per slot/.test(text) && !/links to nothing else/.test(text));
+      const setupCopy = await readFile(join(dist,'setup.html'),'utf8');
+      ok('first page: costs, BNB gas and a link to the local wallet command', /2% on 25 USDT/.test(text) && /Solidity’s transfer and send/.test(text) && !!await pg.$('a[href="setup.html#run"]') && setupCopy.includes(RUN_IT.replace('&&','&amp;&amp;')) && !/npm run site/.test(text));
       // Keep the separate outbound receipt out of the three inbound steps.
-      const steps = (await pg.$$('#paid-example .trail li')).length;
+      const steps = (await readFile(join(dist,'checks.html'),'utf8')).split('<ol class="trail three">')[1].split('</ol>')[0].match(/<li>/g).length;
       ok('three receipt steps for getting paid and a separate payout', steps === 3 && (await pg.$$('#pay .payout a.tx')).length === 1, `${steps} steps`);
       for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
         await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
@@ -458,6 +459,12 @@ try {
         await pg.screenshot({ path: `${shots}${w}-first-preview.png` });
       }
     }
+    await pg.setViewportSize({ width:402, height:687 });
+    await pg.click('a[href="checks.html#recording"]');
+    await pg.waitForURL('**/checks.html#recording');
+    await pg.locator('#clip').scrollIntoViewIfNeeded(); await pg.locator('#clip').screenshot({ path: `${shots}402-clip-${scheme}.png` });
+    const box = await pg.$eval('#clip video', (v) => v.getBoundingClientRect().height);
+    ok(`phone, ${where}, ${scheme}: the whole clip fits on the screen, the page is not wider than it`, box < 640 && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${Math.round(box)}px high`);
     if (where === 'web' && scheme === 'dark') { // the page's own policy must let the clip through
       const wanted = pg.waitForRequest((r) => r.url().endsWith('/clip.mp4'), { timeout: 10000 }).catch(() => null);
       const seen = await pg.$eval('#clip video', async (v) => { try { await v.play(); for (let i = 0; i < 50 && v.currentTime < 0.5; i++) await new Promise((go) => setTimeout(go, 100)); return { at: v.currentTime, secs: v.duration, w: v.videoWidth, h: v.videoHeight }; } catch (e) { return { error: String(e) }; } });
@@ -469,7 +476,7 @@ try {
     // The clip's file: H.264, no sound, 25 to 30 seconds, under 2 MB, playable from the start (index before the pictures).
     const f = await readFile(join(dist, 'clip.mp4')); const has = (t) => f.indexOf(t) >= 0; const m = f.indexOf('mvhd'); const secs = f.readUInt32BE(m + 20) / f.readUInt32BE(m + 16);
     ok('clip: H.264, no sound track, 25 to 30 seconds, under 2 MB, ready to stream', has('avc1') && !has('mp4a') && !has('soun') && secs >= 25 && secs <= 30 && f.length < 2e6 && f.indexOf('moov') < f.indexOf('mdat'), `${secs} s, ${f.length} bytes`);
-    const web = await readFile(join(dist, 'index.html'), 'utf8');
+    const web = await readFile(join(dist, 'checks.html'), 'utf8');
     ok("clip: the page allows media from itself only", /media-src 'self';/.test(web));
   }
 
@@ -482,11 +489,11 @@ try {
     // The first answer is made 3 percent worse, as happens on its own when 1Click's price drifts: the contract must refuse it
     // and the page must say so and ask again. The next answers are left as they are.
     await pg.route('https://1click.chaindefuser.com/v0/quote', async (r) => { if (!poor) return r.continue(); poor--; const res = await r.fetch(); const j = await res.json(); j.quote.amountOutUsd = (Number(j.quote.amountOutUsd) * 0.97).toFixed(12); return r.fulfill({ response: res, body: JSON.stringify(j) }); });
-    await pg.goto(publicUrl, { waitUntil: 'domcontentloaded' });
+    await pg.goto(publicUrl+'checks.html#try-ours', { waitUntil: 'domcontentloaded' });
     await pg.click('#try-ours');
     await pg.waitForFunction(() => document.getElementById('try-end').textContent || document.getElementById('try-err').textContent, null, { timeout: 70000 });
     const said = await pg.$$eval('#try-list li', (ls) => ls.map((l) => l.textContent)); await answered(qs);
-    ok('try: the example leaves the visitor’s address and backup blank', !(await pg.inputValue('#ua')) && !(await pg.inputValue('#backup')));
+    ok('try: the example has no address or backup fields', (await pg.locator('#ua,#backup').count())===0);
     ok('try: on a phone the answer is on the screen without scrolling', await pg.$eval('#try-out', (e) => { const r = e.getBoundingClientRect(); return r.top >= -1 && r.top < 200; }), `card starts at ${await pg.$eval('#try-out', (e) => Math.round(e.getBoundingClientRect().top))}px of 687`);
     ok('try: a quote under the price rule is refused by the contract, the page says so and asks again', qs.length >= 2 && /The contract refused .*\(BadPrice\)/.test(said[1]), said[1]);
     const lines = said.filter((l) => !/BadPrice/.test(l)); cs.splice(0, qs.length - 1);

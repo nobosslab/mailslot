@@ -1,7 +1,7 @@
 // Public files only. The receiver directory is never a build input.
 import { gzipSync, gunzipSync } from 'node:zlib';
 
-export const pages = ['index.html', 'shop.html', 'proof.html', 'app.js', 'style.css', 'card.png', 'clip.jpg', 'clip.mp4', 'licenses.txt'];
+export const pages = ['index.html', 'shop.html', 'proof.html', 'checks.html', 'setup.html', 'app.js', 'style.css', 'card.png', 'clip.jpg', 'clip.mp4', 'licenses.txt'];
 export function pack(read) {
   const data = Object.fromEntries(pages.map(name => {
     const body = read(name);

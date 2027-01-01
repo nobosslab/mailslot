@@ -10,6 +10,7 @@ import { setImmediate } from 'node:timers/promises';
 
 const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
 const html = read('dist/index.html');
+const checks = read('dist/checks.html');
 const bundle = read('dist/app.js');
 const ua = read('../test/ua.txt').trim();
 // The shape of 1Click's answer, with made-up numbers and no signature that would hold.
@@ -52,7 +53,7 @@ class Element {
 
 function page(options = {}) {
   const root = new Element();
-  for (const [, attrs, id, text] of html.matchAll(/<[a-z0-9]+\b([^>]*?\bid="([^"]+)"[^>]*)>([^<]*)/g)) {
+  for (const [, attrs, id, text] of (options.checks ? checks : html).matchAll(/<[a-z0-9]+\b([^>]*?\bid="([^"]+)"[^>]*)>([^<]*)/g)) {
     const e = new Element(); e.id = id; e.textContent = text.trim();
     e.value = /\bvalue="([^"]*)"/.exec(attrs)?.[1] ?? '';
     e.hidden = /\bhidden\b/.test(attrs); e.disabled = /\bdisabled\b/.test(attrs);
@@ -133,19 +134,20 @@ test('the public page leads with the receipt and localhost leads with the invoic
   const web = page({ host: 'mailslot.test' });
   const local = page();
   for (const { index } of [web, local]) {
-    for (const id of ['verify', 'receive', 'paid-example']) assert.ok(index(id) >= 0);
+    for (const id of ['verify', 'receive', 'live-demo']) assert.ok(index(id) >= 0);
   }
   assert.ok(web.index('verify') < web.index('receive'));
   assert.ok(local.index('receive') < local.index('verify'));
-  assert.ok(local.index('verify') < local.index('paid-example'));
+  assert.ok(local.index('verify') < local.index('live-demo'));
 });
 
 for (const method of ['typing', 'NoirWallet']) {
   test(`after Try, ${method} selects a new recipient without borrowing our rescue address`, async () => {
+    const examplePage = page({ checks: true });
     const { fire, el, type, slots, wallet } = page();
-    await fire('try-ours');
-    assert.equal(el('try-err').textContent, '');
-    assert.match(el('try-list').textContent, /refused, NotSigned/);
+    await examplePage.fire('try-ours');
+    assert.equal(examplePage.el('try-err').textContent, '');
+    assert.match(examplePage.el('try-list').textContent, /refused, NotSigned/);
     if (method === 'typing') { await type('ua', ua); await fire('slot-form', 'submit'); }
     else await fire('noir-btn');
     assert.equal(el('slot-out').hidden, false, el('noir-msg').textContent || el('slot-err').textContent);
@@ -156,10 +158,12 @@ for (const method of ['typing', 'NoirWallet']) {
 }
 
 test('Try on a public host preserves an existing slot and its chosen backup', async () => {
-  const { fire, type, el, slots, quotes, calls, wallet } = page({ host: 'judge.invalid' });
+  const { type, fire, el, wallet } = page({ host: 'judge.invalid' });
+  const trial = page({ host: 'judge.invalid', checks:true });
+  const { slots, quotes, calls } = trial;
   await type('ua', ua); await type('backup', mine); await fire('slot-form', 'submit');
   assert.equal(el('slot-addr').textContent, ownBackup);
-  await fire('try-ours');
+  await trial.fire('try-ours');
   assert.equal(slots.at(-1).backup, example.toLowerCase());
   assert.equal(quotes.at(-1).refundTo, demo.toLowerCase());
   assert.equal(calls.length, 2);
@@ -171,12 +175,12 @@ test('Try on a public host preserves an existing slot and its chosen backup', as
 });
 
 test('a failed sample lookup never populates the form', async () => {
-  const { fire, el } = page({ lookup() { throw new Error('node down'); } });
+  const { fire, el } = page({ checks:true, lookup() { throw new Error('node down'); } });
   await fire('try-ours');
   assert.match(el('try-err').textContent, /node down/);
-  assert.equal(el('backup').value, '');
-  assert.equal(el('ua').value, '');
-  assert.equal(el('slot-out').hidden, true);
+  assert.equal(el('backup'), undefined);
+  assert.equal(el('ua'), undefined);
+  assert.equal(el('slot-out'), undefined);
 });
 
 test('an old form with our rescue address cannot label a visitor slot as theirs', async () => {

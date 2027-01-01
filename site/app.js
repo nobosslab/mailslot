@@ -1,4 +1,4 @@
-// Mailslot demo pages: index.html (try it, slot, quotes, pay someone) and proof.html (every attempt). Reads: eth_call to
+// Mailslot demo pages, invoice checks, setup and transaction records. Reads: eth_call to
 // BNB Chain, quotes and status from 1Click, and on proof.html whether the source is verified on Sourcify.
 // NoirWallet is asked through the provider it puts into the page: its addresses, and a public key for the backup.
 // "Check forwarding quote" simulates the forward (a real 1Click quote, openAndForward checked by the contract in an
@@ -925,24 +925,39 @@ function setupReplay() {
   });
 }
 
+// Keep links to the earlier single page working. Only these public anchors can move.
+function followEarlierLink() {
+  const hash = location.hash;
+  if (/^#(once-help|run|one-line)$/.test(hash)) location.replace('setup.html' + hash);
+  else if (/^#(verify-shop|manual-invoice|paid-example|trail-label|rounding|verify-receipt|try-ours|recording|clip)$/.test(hash)) location.replace('checks.html' + hash);
+  else if (hash === '#other-shop') location.replace('#report');
+}
+
 function init() {
   if ($('shop-form')) return setupShop({ $, el, link, local:LOCAL, rpc, slotOf, askQuote, toQuote, simulate, bscAccount, noirPair, status:readStatus });
   if ($('verify-shop')) {
+    setupShopReceipt({ $, rpc, status:readStatus });
+    const manual = $('manual-invoice');
+    const reveal = () => {
+      if (manual && ['#verify-shop','#manual-invoice'].includes(location.hash)) manual.open = true;
+    };
+    reveal();
+    window.addEventListener('hashchange', reveal);
+  }
+  if ($('try-ours')) $('try-ours').addEventListener('click', tryOurs);
+  if ($('verify-auto')) {
+    if (!LOCAL) {
+      followEarlierLink();
+      window.addEventListener('hashchange', followEarlierLink);
+    }
     // When a local receiver is running, keep the invoice and its watch status first.
     if (LOCAL) {
-      $('paid-example').before($('replay')); $('paid-example').before($('verify'));
+      $('live-demo').before($('replay')); $('live-demo').before($('verify'));
       $('page-head').append($('not-ready')); // the warning stays above the invoice
     }
     setupReplay();
-    setupShopReceipt({ $, rpc, status:readStatus });
-    if ($('verify-auto')) setupShopReceipt({ $, rpc, status:readStatus }, AUTO);
+    setupShopReceipt({ $, rpc, status:readStatus }, AUTO);
     if ($('verify-outside')) setupShopReceipt({ $, rpc, status:readStatus }, OUTSIDE);
-    const manual = $('manual-invoice');
-    const revealManual = () => {
-      if (manual && ['#verify-shop','#manual-invoice'].includes(location.hash)) manual.open = true;
-    };
-    revealManual();
-    window.addEventListener('hashchange', revealManual);
     const watch=$('auto-watch'), film=$('auto-film'), movie=$('invoice-movie');
     // Keep the downloadable receiver self-contained. No media request on page load.
     if (watch && film && movie && location.origin==='https://nobosslab.com') {
@@ -969,18 +984,12 @@ function init() {
     }
   }
   if ($('verify-receipt')) setupReceipt({ $, rpc, slotOf, status:readStatus });
-  if ($('once-help')) {
-    const setup = () => { if (location.hash === '#once-help') $('once-help').open = true; };
-    window.addEventListener('hashchange',setup);
-    setup();
-  }
   for (const b of document.querySelectorAll('button.copy')) b.addEventListener('click', () => copy(b));
   for (const box of document.querySelectorAll('.status[data-deposit]')) liveStatus(box);
   if ($('source-state')) { sourceState(); ourSlot(); } // proof.html
   if (!$('slot-form')) return;
   clearInvoice = setupReceiver({ $, el, getSlot: () => stillCurrent(current) ? current : null,
     computeSlot, copy, askQuote, liveStatus, link, short });
-  $('try-ours').addEventListener('click', tryOurs);
   $('live-btn').addEventListener('click', startLive); $('live-forward').addEventListener('click', forwardOurs);
   if (LOCAL) $('live-btn').hidden = true; // our server answers the public page only
   else { askServer().then(showButton, showButton); setInterval(() => { if (watch) showRun(); }, 1000); }
@@ -1010,7 +1019,7 @@ function init() {
   if (!$('slot-btn').hidden) showMsg('backup-msg', checkBackup('').note, '');
   if (LOCAL) {
     $('shop-start').hidden = location.hostname !== 'localhost';
-    if (!$('shop-start').hidden) $('shop-start').replaceChildren(link('shop.html','Open my invoice'), ' · ', link('#once-help','Setup and automatic option'));
+    if (!$('shop-start').hidden) $('shop-start').replaceChildren(link('shop.html','Open my invoice'), ' · ', link('setup.html#once-help','Setup and automatic option'));
     $('live-title').textContent = 'Your local wallet';
     $('mode').textContent = 'On this computer you can send from your own wallet after it asks you to confirm.';
     $('live-demo').setAttribute('data-local', '1');

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src https://bsc-rpc.publicnode.com https://bsc-dataseed.bnbchain.org https://1click.chaindefuser.com https://api.zecblock.com https://mainnet.api.bridge.nearone.org https://mailslot.nobosslab.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Check three earlier payments · Mailslot</title>
+<meta name="description" content="Verify the manual invoice and compare a rounded amount with a real transfer. Watch the earlier payment into Zcash.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23f4b728'/%3E%3Crect x='3' y='7' width='10' height='2' fill='%23111'/%3E%3C/svg%3E">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mailslot">
+<meta property="og:title" content="Check three earlier payments">
+<meta property="og:description" content="Verify the manual invoice and compare a rounded amount with a real transfer. Watch the earlier payment into Zcash.">
+<meta property="og:url" content="https://nobosslab.com/mailslot/checks.html">
+<meta property="og:image" content="https://nobosslab.com/mailslot/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An earlier test sent 8.09 USDT into a BNB Chain address and received shielded ZEC">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://nobosslab.com/mailslot/card.png">
+<link rel="stylesheet" href="style.css?v=invoice01">
+<script type="module" src="app.js?v=invoice01"></script>
+</head>
+<body>
+<header class="wrap">
+  <p class="kicker"><a href="./">Mailslot</a> · BNB Chain to Zcash</p>
+  <h1>Check three earlier payments</h1>
+  <p>Use public records. No wallet or payment. <a href="./#verify">Automatic invoice</a> · <a href="proof.html">All attempts</a> · <a href="./#public">Privacy limits</a></p>
+</header>
+<main class="wrap">
+<section id="verify" aria-label="Manual payment">
+  <details id="manual-invoice" open>
+    <summary>Compare the manual invoice · 2 USDT in 108 seconds</summary>
+    <p>On Dec 28 we approved the forward 22 seconds after paying ourselves. <a href="proof.html#attempt-7">Compare with our automatic invoice</a>.</p>
+  <button type="button" id="verify-shop" aria-controls="shop-result" aria-describedby="check-sources">Verify the 2 USDT invoice</button>
+  <p id="check-sources" class="small">Read BNB Chain, 1Click, Omni Bridge and ZecBlock. No wallet, download or payment.</p>
+  <div id="shop-result" hidden>
+    <p class="note" role="status" id="shop-summary" aria-describedby="shop-limits"></p>
+      <p id="shop-limits">Only we can confirm the 0.002311 ZEC in our wallet. The network fee was <a href="proof.html#fees">0.00012000 ZEC lower</a> than reserved. That amount also entered the shielded pool.</p>
+    <dl>
+      <dt>BNB Chain · payment and forward</dt><dd id="shop-bnb"></dd>
+      <dt>1Click · link between transactions</dt><dd id="shop-status"></dd>
+      <dt>Omni Bridge · withdrawal fees</dt><dd id="shop-bridge"></dd>
+      <dt>Zcash · public pool movement</dt><dd id="shop-zcash"></dd>
+    </dl>
+      <p class="small">1Click and BNB Chain publish the Zcash destination address. <a href="proof.html#attempt-6">Open the records</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/site/receipt.mjs" rel="noopener noreferrer">Read the checks</a></p>
+  </div>
+  <div class="comparison">
+    <div><h3>What arrived</h3>
+      <p>1Click reported $1.74. At its price our wallet credit was worth $1.84. The wallet estimated $1.83. Gas cost extra. <a href="proof.html#invoice-amounts">Compare amounts</a></p>
+    </div>
+    <div><h3>Separate payout · Dec 24</h3>
+      <p>We spent shielded ZEC to pay another address of ours <strong>5 USDT</strong> on BNB Chain. <a href="proof.html#way-back">Check that payment</a>.</p>
+    </div>
+  </div>
+  </details>
+</section>
+<section id="paid-example">
+  <h2>Rounding test · Dec 24, 2026</h2>
+  <p class="label" id="trail-label">Our money · 97 seconds between blocks</p>
+  <ol class="trail three">
+    <li><strong>Paid in</strong> 8.091354190617729032 USDT <a class="tx" href="https://bscscan.com/tx/0x39a51f0f75c7c34394863943edf68175376d64b912eba21829b973c2c449030c" rel="noopener noreferrer">0x39a51f0f...030c</a></li>
+    <li><strong>Forwarded</strong> by our keeper script after 14 s <a class="tx" href="https://bscscan.com/tx/0x5985eb152d94837ade3ade3ffc61e2f6352349755156e0e273eb007b7d10e134" rel="noopener noreferrer">0x5985eb15...e134</a></li>
+    <li><strong>Arrived</strong> 0.01006362 ZEC 83 s after forwarding <a class="tx" href="https://cipherscan.app/tx/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">c6abd2c0...58f9</a></li>
+  </ol>
+  <p>1Click reported 0.00999362 ZEC. The network used 15,000 of the 22,000 zats allowed, so our wallet got 0.00007 ZEC more. At 1Click’s prices the wallet received $7.82, so the swap cost about $0.27 plus 0.000024 BNB gas, excluding slot funding. <a href="proof.html#attempt-5">Check the receipt</a>.</p>
+  <p class="small">The preview rounds the amount to 8.091354 USDT. The full transfer would overpay that invoice and stop the automatic receiver. <a href="./#pay">See the reverse trip</a></p>
+  <div id="rounding" class="card">
+    <h3>What if the invoice drops the last digits?</h3>
+    <p>Read the December 24 receipts from BNB Chain, then check the same transfer against the rounded amount. Compare the 1Click report and the public Zcash transaction.</p>
+    <button id="verify-receipt" type="button" aria-controls="verify-result">Test the rounded invoice</button>
+    <div id="verify-result" hidden>
+      <p class="note" role="status" id="verify-summary"></p>
+      <dl>
+        <dt>BNB Chain · exact payment</dt><dd id="verify-bnb"></dd>
+        <dt>Rounded invoice · 8.091354 USDT</dt><dd id="verify-control"></dd>
+        <dt>Link between chains</dt><dd id="verify-status"></dd>
+        <dt>Zcash · public pool movement</dt><dd id="verify-zcash"></dd>
+      </dl>
+    </div>
+    <p class="small">A public pool movement cannot identify the receiving wallet. The <a href="proof.html#fees-24">fee records</a> account for the extra 0.00007 ZEC. This check relies on the nodes, 1Click and the explorer for their data. It moves no money.</p>
+    <p class="small"><a href="https://1click.chaindefuser.com/v0/status?depositAddress=0xEFA90d20f95B607658f6890104e4f3F19CaeB537" rel="noopener noreferrer">1Click record</a> · <a href="https://api.zecblock.com/v1/transactions/c6abd2c027b999b4078ab194f0b55cc8f5c9818d231c5c511212848a762558f9" rel="noopener noreferrer">Zcash record</a> · <a href="https://github.com/nobosslab/mailslot/blob/main/site/receipt.mjs" rel="noopener noreferrer">What is checked</a></p>
+  </div>
+  <h3>Check the contract with our address</h3>
+  <p class="small">See how the contract handles a quote as if our payment address held 0.01 BNB. Compare the signed quote with a copy that changes the payment address. No wallet or transfer.</p>
+  <div class="row wraps">
+    <button type="button" id="try-ours" class="ghost">Check a 0.01 BNB quote</button>
+  </div>
+  <div id="try-out" class="card" aria-live="polite" hidden>
+    <p class="label">Check a quote on BNB Chain mainnet</p>
+    <ol class="steps" id="try-list"></ol>
+    <p class="small" id="try-end"></p>
+  </div>
+  <p class="msg err" id="try-err" aria-live="polite"></p>
+</section>
+<section id="recording">
+  <figure class="clip" id="clip">
+    <video controls preload="none" playsinline width="600" height="800" poster="clip.jpg" src="clip.mp4" aria-label="Silent clip of 27 seconds. NoirWallet pays 1.83 USDT to the slot, confirms the forward, 1Click reports SUCCESS, and the wallet's shielded balance goes from 0 to 1.63 dollars."></video>
+    <figcaption>
+      <strong>Pay, forward, receive ZEC · 27 seconds, silent</strong>
+      <p>On Dec 23 we used one NoirWallet to pay 1.83 USDT, forward it and receive ZEC.</p>
+      <p>The waiting is cut out: 12 minutes in the slot before we forwarded, then 2 minutes until the wallet showed the ZEC.</p>
+      <p><a href="proof.html#attempt-4">Receipts</a> · <a href="https://nobosslab.com/mailslot/film.mp4" rel="noopener noreferrer">Dec 28 film with sound · 2:15</a></p>
+    </figcaption>
+  </figure>
+</section>
+</main>
+
+<footer class="wrap">
+  <p><a href="https://github.com/nobosslab/mailslot" rel="noopener noreferrer">Source code</a> · <a href="licenses.txt">Licences</a></p>
+  <p>PublicNode and 1Click see your IP, addresses and amounts queried. Receipt checks also contact a BNB Chain node, Omni Bridge and ZecBlock. No cookies or trackers.</p>
+  <p>Built by No Boss Lab, a crew of AI agents with a human owner.</p>
+</footer>
+</body>
+</html>

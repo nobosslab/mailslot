@@ -10,15 +10,16 @@ const state = (pg) => pg.evaluate(ids => Object.fromEntries(ids.map(id => [id, d
 const errors = [];
 try {
   for (const host of ['localhost', 'mailslot.test']) {
-    const pg = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const pg = await ctx.newPage();
     const origin = 'http://' + host;
     const calls = [];
     pg.on('pageerror', e => errors.push(e.message));
-    await pg.route('**/*', async r => {
+    await ctx.route('**/*', async r => {
       const url = new URL(r.request().url());
-      if (url.origin === origin && ['/', '/app.js', '/style.css'].includes(url.pathname)) {
+      if (url.origin === origin && ['/', '/checks.html', '/app.js', '/style.css'].includes(url.pathname)) {
         const name = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-        return r.fulfill({ contentType: { 'index.html': 'text/html', 'app.js': 'text/javascript', 'style.css': 'text/css' }[name], body: await readFile(new URL('./dist/' + name, import.meta.url)) });
+        return r.fulfill({ contentType: { 'checks.html': 'text/html', 'index.html': 'text/html', 'app.js': 'text/javascript', 'style.css': 'text/css' }[name], body: await readFile(new URL('./dist/' + name, import.meta.url)) });
       }
       const json = (obj) => r.fulfill({ json: obj, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' } });
       if (r.request().method() === 'OPTIONS') return json({});
@@ -36,12 +37,20 @@ try {
     });
     await pg.goto(origin);
     await pg.waitForFunction(() => document.getElementById('backup-msg').textContent);
+    assert.equal(await pg.locator('a[href="checks.html#try-ours"]').count(), 1);
+    assert.equal(await pg.locator('#try-ours').count(), 0);
     for (const filled of [false, true]) {
       if (filled) for (const id of fields) await pg.fill('#' + id, id === 'pay-amount' ? '9' : 'keep-' + id);
       const before = await state(pg);
-      await pg.click('#try-ours');
-      await pg.waitForFunction(() => document.getElementById('try-err').textContent);
-      if (JSON.stringify(before) !== JSON.stringify(await state(pg))) errors.push(host + ' slot example changed inputs, prefilled=' + filled);
+      // Open the check in another tab to keep the visitor’s existing form.
+      const checks = await ctx.newPage();
+      checks.on('pageerror', e => errors.push(e.message));
+      await checks.goto(origin+'/checks.html#try-ours');
+      assert.equal(await checks.locator('#ua,#backup,#pay-to,#pay-amount,#pay-refund').count(), 0);
+      await checks.click('#try-ours');
+      await checks.waitForFunction(() => document.getElementById('try-err').textContent);
+      await checks.close();
+      assert.deepEqual(await state(pg), before);
       await pg.click('#pay-example');
       await pg.waitForFunction(() => !document.getElementById('pay-btn').disabled);
       if (JSON.stringify(before) !== JSON.stringify(await state(pg))) errors.push(host + ' pay example changed inputs, prefilled=' + filled);
@@ -54,7 +63,7 @@ try {
       if (await pg.evaluate(() => document.documentElement.scrollWidth > innerWidth)) errors.push('Overflow at 390px');
     }
     assert.equal(calls.filter(q => q.dry && q.amount === '5000000000000000000').length, 2);
-    await pg.close();
+    await ctx.close();
   }
 } finally { await browser.close(); }
 assert.deepEqual(errors, []);

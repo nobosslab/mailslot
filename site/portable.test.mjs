@@ -19,6 +19,7 @@ test('one file contains only the release assets, including licences', async () =
   const packed = pack(name => { requested.push(name); return Buffer.from('public:' + name); });
   assert.deepEqual(requested, pages);
   assert.ok(pages.includes('licenses.txt'));
+  for (const name of ['index.html','shop.html','proof.html','checks.html','setup.html']) assert.ok(pages.includes(name), name);
   assert.ok(pages.includes('app.js'));
   const get = unpack(packed);
   for (const name of pages) assert.equal(get(name).toString(), 'public:' + name);

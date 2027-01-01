@@ -90,7 +90,7 @@ try {
     assert.deepEqual(first,['replay-start']);
     assert.ok(await pg.$eval('#shop-start',e=>e.getBoundingClientRect().top)>bottom);
     assert.ok(await pg.isVisible('#once-sample'));
-    assert.equal(await pg.innerText('.proof-paths a[href="#receive"]'),'Preview an invoice without a wallet');
+    assert.equal(await pg.innerText('.proof-paths a[href="#receive"]'),'Preview invoice');
     assert.ok(await pg.evaluate(()=>{
       const box=id=>document.getElementById(id).getBoundingClientRect();
       return box('replay-stage').bottom<box('verify-auto').top && box('verify-auto').bottom<box('once-sample').top &&
@@ -102,8 +102,8 @@ try {
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
     assert.equal(await pg.locator('#proceeds tbody tr').count(),3);
     assert.deepEqual(await pg.locator('#proceeds tbody td:last-child').allTextContents(),['1.68 USD','4.66 USD','24.51 USD']);
-    assert.match(await pg.innerText('#estimate-method'),/100 USDT.*98[.]94 USD.*outside/);
-    assert.match(await pg.innerText('#proceeds'),/12:30 UTC.*24[.]43 USD/);
+    assert.match(await pg.innerText('#estimate-method'),/0[.]00009 BNB.*463[.]70.*Payer gas and setup cost extra/);
+    assert.match(await pg.innerText('#proceeds'),/16% on 2 USDT.*2% on 25 USDT/);
     assert.match(await pg.innerText('#proceeds'),/lower minimum/);
     assert.deepEqual(await pg.locator('#ten-payments dd').allTextContents(),['0.02138575 ZEC','0.02218575 ZEC','0.00080000 ZEC']);
     for (const id of ['proceeds','ten-payments']) {
@@ -147,7 +147,9 @@ try {
     await checkAuto('incomplete');
     assert.equal(await pg.getAttribute('#auto-zcash','data-outcome'),'unavailable');
     offline=false;await checkAuto('match');
-    await pg.click('#manual-invoice summary');
+    await pg.click('a[href="checks.html#manual-invoice"]');
+    await pg.waitForURL('**/checks.html#manual-invoice');
+    assert.equal(await pg.locator('#manual-invoice').getAttribute('open'),'');
     f=sample(SHOP);record=SHOP;calls.length=0;
     const checkShop=async expected=>{
       await pg.click('#verify-shop');
@@ -155,8 +157,7 @@ try {
       assert.equal(await pg.getAttribute('#shop-summary','data-outcome'),expected);
       assert.equal(await pg.isHidden('#verify-result'),true);
       assert.deepEqual(await pg.evaluate(()=>window.requests),[]);
-      assert.equal(await pg.inputValue('#ua'),'keep-this');
-      assert.equal(await pg.inputValue('#backup'),'keep-this-too');
+      assert.equal(await pg.locator('#ua,#backup,#slot-form').count(),0);
       assert.ok(await within(),width+'px shop receipt');
     };
     await checkShop('match');
@@ -166,12 +167,12 @@ try {
     assert.match(await pg.innerText('#shop-summary'),/108 seconds/);
     const limits = pg.locator('#shop-summary + #shop-limits');
     assert.ok(await limits.isVisible());
-    assert.match(await limits.innerText(),/NoirWallet showed 0\.002311 ZEC.*0\.00012000 ZEC.*network fee/);
-    assert.match(await pg.innerText('#shop-result'),/BNB Chain and 1Click publish the Zcash address/);
+    assert.match(await limits.innerText(),/0\.002311 ZEC.*network fee.*0\.00012000 ZEC.*shielded pool/);
+    assert.match(await pg.innerText('#shop-result'),/1Click and BNB Chain publish the Zcash destination address/);
     assert.match(await pg.innerText('#shop-bridge'),/251,116.*32,000.*10,000.*22,000.*231,116/);
     assert.equal(await pg.getAttribute('#shop-bridge','data-outcome'),'match');
     assert.ok(await limits.evaluate(e=>e.getBoundingClientRect().bottom<=innerHeight));
-    assert.match(await pg.innerText('#verify .comparison'),/1\.74 USD.*1\.84 USD.*1\.83 USD/);
+    assert.match(await pg.innerText('#verify .comparison'),/1\.74.*1\.84.*1\.83/);
     assert.match(await pg.innerText('#shop-zcash'),/0\.00231116.*intended destination address.*pool movement alone cannot show who received/);
     assert.match(await pg.innerText('#shop-status'),/0\.00219116/);
     await pg.locator('#verify').screenshot({path:join(shots,'shop-receipt-'+width+'.png')});
@@ -192,6 +193,9 @@ try {
     // Test a substituted address in both sources without shipping the recipient's
     // address in the fixture. A live read of the saved records is a separate check.
     record=OUTSIDE;f=sample({...OUTSIDE,ua:AUTO.ua});calls.length=0;
+    await pg.goto(home);
+    await pg.fill('#ua','keep-this');
+    await pg.fill('#backup','keep-this-too');
     await pg.click('.proof-paths a[href="#report"]');
     assert.equal(await pg.isVisible('#verify-outside'),true);
     assert.deepEqual(calls,[]);
@@ -218,14 +222,14 @@ try {
     await checkOutside();
     assert.equal(await pg.getAttribute('#outside-bnb','data-outcome'),'mismatch');
     f=sample(SAVED);record=SAVED;calls.length=0;
-    await pg.click('a[href="#rounding"]');
+    await pg.click('a[href="checks.html#rounding"]');
+    await pg.waitForURL('**/checks.html#rounding');
     const run=async expected=>{
       await pg.click('#verify-receipt');
       await pg.waitForFunction(()=>!document.getElementById('verify-receipt').disabled);
       assert.equal(await pg.getAttribute('#verify-summary','data-outcome'),expected);
       assert.deepEqual(await pg.evaluate(()=>window.requests),[]);
-      assert.equal(await pg.inputValue('#ua'),'keep-this');
-      assert.equal(await pg.inputValue('#backup'),'keep-this-too');
+      assert.equal(await pg.locator('#ua,#backup,#slot-form').count(),0);
       assert.ok(await within(),width+'px receipt');
     };
     await run('match');
@@ -249,6 +253,12 @@ try {
     await pg.locator('#rounding').screenshot({path:join(shots,'no-zcash-'+width+'.png')});
     offline=false;
     await run('match');
+    for (const [file,hash] of [['checks','verify-shop'],['checks','try-ours'],['checks','clip'],['setup','once-help'],['setup','run']]) {
+      await pg.goto(home+'#'+hash);
+      await pg.waitForURL(home+file+'.html#'+hash);
+      assert.ok(await pg.isVisible('#'+hash));
+      assert.ok(await within(),width+'px '+hash);
+    }
     await pg.close();
     console.log('PASS '+width+'px shop and rounding, changed payment, unavailable nodes, recovery.  Replay button ends at '+Math.ceil(bottom)+'px.');
   }
@@ -289,7 +299,7 @@ try {
       const end=(await box('#not-ready')).bottom;
       assert.ok(end<=height,label+' warning ends at '+end);
       assert.ok((await box('#replay-start')).bottom<(await box('#replay-stage')).top);
-      if(width>1000)assert.ok((await box('#other-shop')).bottom<=height,label+' replay fits');
+      if(width>1000)assert.ok((await box('#replay-stage')).bottom<=height,label+' replay fits');
     }else{
       assert.ok((await box('#receive')).top<(await box('#replay')).top,'the invoice stays first in the download');
       assert.ok((await box('#not-ready')).bottom<(await box('#receive')).top,'the warning stays above it');
@@ -364,7 +374,7 @@ try {
     }
     if(web)await pg.locator('#why').screenshot({path:join(shots,'why-'+width+'-'+colorScheme+'.png')});
     await pg.evaluate(()=>scrollTo(0,0));
-    await pg.click('#other-shop a');
+    await pg.click('.proof-paths a[href="#report"]');
     assert.equal(new URL(pg.url()).hash,'#report');
     await pg.close();
     console.log('PASS '+label+' replay, played and stepped.');

@@ -277,9 +277,9 @@ body.automatic #once-identity { margin: 14px 0 24px; }
 .replay-go p { margin: 0; }
 #page-head { padding-bottom: 4px; }
 #page-head #not-ready { font-size: 19px; margin: 0 0 8px; }
-#replay #not-ready { color: var(--mute); font-size: 14px; line-height: 1.45; margin: 10px 0 0; }
+#replay #not-ready { font-size: 16px; line-height: 1.45; margin: 0 0 12px; }
 #replay #not-ready strong { font-weight: 600; }
-#other-shop { font-size: 15px; margin: 8px 0 0; }
+
 #why-noir { scroll-margin-block: 16px; }
 .stage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 14px; scroll-margin-block: 10px; }
 .stage p { margin: 0; }
@@ -340,3 +340,10 @@ body.automatic #once-identity { margin: 14px 0 24px; }
   .stage-keys { margin-top: 8px; }
   .stage-keys button { flex: 1; min-width: 0; padding-inline: 6px; }
 }
+
+/* Keep the purchase checks readable on compact screens. */
+#once-help code, #proof .addr, #verify p, #receive code, .wrapped { overflow-wrap: anywhere; }
+#proof tr td .addr { white-space: normal; }
+#report .kicker { margin-bottom: 4px; }
+#verify h2 { overflow-wrap: anywhere; }
+:where(section,article,h3,h4,details,button):target { scroll-margin-block-start: 1rem; }
