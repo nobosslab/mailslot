@@ -10,6 +10,7 @@ import { encodeFunctionData, decodeFunctionResult, decodeErrorResult, formatUnit
 import { FACTORY, ZERO, OURS, factoryAbi, forwardAbi, computeAddress, uaItems, uaReceivers, linked, checkUa, checkBackup } from './addresses.mjs';
 import { TOKEN, ASSET, ZEC, same } from './records.mjs';
 import { setupReceiver } from './receiver.js';
+import { invoice } from './invoice.mjs';
 import { setupShop } from './shop.js';
 import { userSaidNo } from './shop-state.mjs';
 import { setupReceipt, setupShopReceipt, AUTO, OUTSIDE } from './receipt.mjs';
@@ -873,6 +874,42 @@ function select(btn) {
   btn.textContent = 'Selected, press copy';
 }
 
+// Public page only. Reuse the receiver's amount rules, without asking for a quote or a wallet.
+function setupPractice() {
+  const start = $('practice-start'), card = $('practice-card'), line = $('practice-line');
+  const amount = $('once-amount'), coin = $('once-coin');
+  let untouched = true;
+  function show() {
+    untouched = false;
+    if (card.hidden) return;
+    try {
+      const bill = invoice(coin.value, amount.value.trim().replace(',', '.'));
+      line.textContent = bill.text + ' ' + bill.coin;
+      line.classList.remove('invalid');
+    } catch (e) {
+      line.textContent = e.message;
+      line.classList.add('invalid');
+    }
+  }
+  amount.addEventListener('input', show);
+  coin.addEventListener('change', show);
+  // Preserve earlier edits and any pending or completed preview, including its rounding example.
+  for (const id of ['once-sample', 'once-preview']) $(id).addEventListener('click', () => { untouched = false; });
+  start.hidden = false;
+  $('replay-start').classList.add('ghost');
+  start.addEventListener('click', () => {
+    if (untouched && amount.value === amount.defaultValue && coin.value === 'USDT') amount.value = '5';
+    card.hidden = false;
+    show();
+    $('invoice-title').textContent = 'Practice invoice';
+    $('once-sample').textContent = 'Preview swap costs';
+    $('once-intro').textContent = 'Edit the amount or coin here. “Preview swap costs” sends them and our example addresses to 1Click.';
+    location.hash = 'receive';
+    $('invoice-title').focus({ preventScroll: true });
+    $('receive').scrollIntoView();
+  });
+}
+
 // Redraws one past invoice from the text in index.html. Asks no wallet, node or swap service.
 function setupReplay() {
   const stage = $('replay-stage'), toggle = $('replay-toggle'), wallet = $('replay-wallet');
@@ -990,6 +1027,7 @@ function init() {
   if (!$('slot-form')) return;
   clearInvoice = setupReceiver({ $, el, getSlot: () => stillCurrent(current) ? current : null,
     computeSlot, copy, askQuote, liveStatus, link, short });
+  if (!LOCAL) setupPractice();
   $('live-btn').addEventListener('click', startLive); $('live-forward').addEventListener('click', forwardOurs);
   if (LOCAL) $('live-btn').hidden = true; // our server answers the public page only
   else { askServer().then(showButton, showButton); setInterval(() => { if (watch) showRun(); }, 1000); }

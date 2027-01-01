@@ -141,6 +141,10 @@ try {
     assert.match(await pg.innerText('#risk'), /small sum.*2.2–2.4%/);
     assert.equal(await pg.locator('#shop-start a[href="setup.html#once-help"]').count(),1);
     await picture(pg,'rehearsal-'+width);
+    await pg.click('#practice-start');
+    assert.equal(await pg.innerText('#practice-line'),'8.091354 USDT');
+    assert.equal(await pg.inputValue('#once-amount'),'8.091354');
+    assert.ok(await pg.isVisible('#once-terms'));
     await pg.fill('#once-amount','1');
     assert.ok(await pg.isHidden('#once-terms'));
     await pg.click('#once-sample');
@@ -168,6 +172,7 @@ try {
   assert.ok(await pg.isHidden('#slot-out'));
   assert.ok(await pg.isVisible('#once-identity #slot-form'));
   assert.equal(await pg.isVisible('#once-sample'),false);
+  assert.ok(await pg.isHidden('#practice-start') && await pg.isHidden('#practice-card'));
   await pg.fill('#ua',ua);
   await pg.click('#once-preview');
   assert.match(await pg.innerText('#once-error'), /backup/);

@@ -273,7 +273,7 @@ try {
       const shown = [...document.querySelectorAll('button')].filter(b => b.checkVisibility() && b.getBoundingClientRect().top < innerHeight);
       return { shown: shown.map(b => b.id), demo: document.getElementById('live-btn').getBoundingClientRect().top };
     });
-    ok(`${width}px live: the replay first, above the separate real demo, payer named, no automatic send`, place.shown[0] === 'replay-start' && place.shown.every(id => ['replay-start', 'verify-auto'].includes(id)) && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
+    ok(`${width}px live: practice and replay above the separate real demo, payer named, no automatic send`, place.shown.slice(0, 2).join() === 'practice-start,replay-start' && place.shown.every(id => ['practice-start', 'replay-start', 'verify-auto'].includes(id)) && place.demo >= 900 && /our money into our own slot/.test(await text('#mode')) && !door.posts.length && (await text('#live-btn')) === 'Send 2 real USDT through it now' && !(await page.isVisible('#live-hand-row')), JSON.stringify(place));
     await page.screenshot({ path: `${shots}${width}-live-0.png` });
     let step = { ...base }; door.says = (q) => ({ open: false, why: 'busy', run: step, last: lastRun, ...(q.method() === 'POST' ? { code: 202, started: true } : {}) });
     await page.dblclick('#live-btn'); await page.waitForSelector('#live-out:not([hidden])');
@@ -455,7 +455,7 @@ try {
       for (const [w, h] of [[402, 687], [390, 660], [1280, 720]]) {
         await pg.setViewportSize({ width: w, height: h }); await pg.evaluate(() => window.scrollTo(0, 0));
         const first = await pg.evaluate(() => [...document.querySelectorAll('button')].filter(el => el.checkVisibility() && el.getBoundingClientRect().top < innerHeight).map(el => el.id));
-        ok(`first page, ${w}x${h}: the replay first on screen, one button`, first.join() === 'replay-start' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
+        ok(`first page, ${w}x${h}: practice and replay on screen`, first.join() === 'practice-start,replay-start' && (await end()) <= h && (await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)), `${first.join()} ends at ${await end()}px`);
         await pg.screenshot({ path: `${shots}${w}-first-preview.png` });
       }
     }

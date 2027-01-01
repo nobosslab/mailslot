@@ -275,6 +275,12 @@ body.automatic #once-identity { margin: 14px 0 24px; }
 .replay-go { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 14px 0; }
 .replay-go button { font-size: 16px; margin: 0; min-height: 48px; padding-inline: 22px; }
 .replay-go p { margin: 0; }
+#practice-start { padding-inline: 14px; }
+#practice-card { max-width: 470px; border-top: 5px solid var(--accent); }
+#practice-card .kicker { font-size: 16px; }
+#practice-card p { margin: 4px 0; }
+#practice-line { font-size: 26px; font-weight: 650; line-height: 1.25; font-variant-numeric: tabular-nums; }
+#practice-line.invalid { font-size: 17px; color: var(--err); }
 #page-head { padding-bottom: 4px; }
 #page-head #not-ready { font-size: 19px; margin: 0 0 8px; }
 #replay #not-ready { font-size: 16px; line-height: 1.45; margin: 0 0 12px; }

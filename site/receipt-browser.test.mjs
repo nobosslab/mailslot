@@ -87,7 +87,7 @@ try {
     const first=await pg.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.checkVisibility()&&e.getBoundingClientRect().top<innerHeight).map(e=>e.id));
     const bottom=await pg.$eval('#replay-start',e=>e.getBoundingClientRect().bottom);
     assert.ok(await within(),width+'px first screen');
-    assert.deepEqual(first,['replay-start']);
+    assert.deepEqual(first,['practice-start','replay-start']);
     assert.ok(await pg.$eval('#shop-start',e=>e.getBoundingClientRect().top)>bottom);
     assert.ok(await pg.isVisible('#once-sample'));
     assert.equal(await pg.innerText('.proof-paths a[href="#receive"]'),'Preview invoice');
@@ -100,6 +100,31 @@ try {
     assert.equal(await pg.locator('#verify-auto').isEnabled(),true);
     assert.ok(bottom<=height,width+'px replay button ends at '+bottom);
     await pg.screenshot({path:join(shots,'home-'+width+'.png')});
+    const contacted=[];
+    const watch=q=>contacted.push(q.method()+' '+new URL(q.url()).pathname);
+    pg.on('request',watch);
+    await pg.focus('#practice-start');await pg.keyboard.press('Enter');
+    await pg.waitForURL(home+'#receive');
+    assert.equal(await pg.evaluate(()=>document.activeElement.id),'invoice-title');
+    assert.equal(await pg.innerText('#practice-line'),'5 USDT');
+    assert.match(await pg.innerText('#practice-card'), /no payment address/i);
+    assert.ok(await pg.isHidden('#once-share') && await pg.isHidden('#once-arm'));
+    assert.ok(await pg.isHidden('#once-terms'));
+    assert.ok(await pg.$eval('#practice-card',e=>e.getBoundingClientRect().bottom<=innerHeight));
+    assert.ok(await within());
+    await pg.screenshot({path:join(shots,'practice-'+width+'.png')});
+    await pg.fill('#once-amount','1');
+    assert.match(await pg.innerText('#practice-line'),/between 2 and 25/);
+    await pg.fill('#once-amount','7,125');
+    await pg.selectOption('#once-coin','USDC');
+    assert.equal(await pg.innerText('#practice-line'),'7.125 USDC');
+    await pg.click('#practice-start');
+    assert.equal(await pg.innerText('#practice-line'),'7.125 USDC');
+    assert.ok(await within());
+    pg.off('request',watch);
+    assert.deepEqual(contacted,[],'practice is local');
+    assert.deepEqual(await pg.evaluate(()=>window.requests),[],'no wallet call');
+    assert.deepEqual(calls,[]);
     assert.equal(await pg.locator('#proceeds tbody tr').count(),3);
     assert.deepEqual(await pg.locator('#proceeds tbody td:last-child').allTextContents(),['1.68 USD','4.66 USD','24.51 USD']);
     assert.match(await pg.innerText('#estimate-method'),/0[.]00009 BNB.*463[.]70.*Payer gas and setup cost extra/);
@@ -301,6 +326,7 @@ try {
       assert.ok((await box('#replay-start')).bottom<(await box('#replay-stage')).top);
       if(width>1000)assert.ok((await box('#replay-stage')).bottom<=height,label+' replay fits');
     }else{
+      assert.ok(await pg.isHidden('#practice-start') && await pg.isHidden('#practice-card'));
       assert.ok((await box('#receive')).top<(await box('#replay')).top,'the invoice stays first in the download');
       assert.ok((await box('#not-ready')).bottom<(await box('#receive')).top,'the warning stays above it');
     }

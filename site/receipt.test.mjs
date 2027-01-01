@@ -329,7 +329,7 @@ test('the replay repeats the saved Dec 28 record and keeps its limits in sight',
   const {AUTO}=await import('./receipt.mjs');
   const text=read('index.html'), from=text.indexOf('<section id="replay"'), part=text.slice(from,text.indexOf('</section>',from));
   assert.ok(from>0 && from<text.indexOf('<section id="verify"'));
-  for(const id of ['replay','replay-start','replay-stage','replay-back','replay-toggle','replay-next','replay-clock','replay-wallet','not-ready','report','why-noir','page-head'])
+  for(const id of ['practice-start','practice-card','practice-line','replay','replay-start','replay-stage','replay-back','replay-toggle','replay-next','replay-clock','replay-wallet','not-ready','report','why-noir','page-head'])
     assert.equal(text.split('id="'+id+'"').length,2,id);
   for(const tx of ['bscscan.com/tx/'+AUTO.attempt.paidHash,'bscscan.com/tx/'+AUTO.hash,'cipherscan.app/tx/'+AUTO.zcash,'bscscan.com/address/'+AUTO.slot])
     assert.ok(part.includes(tx),tx);
@@ -339,6 +339,10 @@ test('the replay repeats the saved Dec 28 record and keeps its limits in sight',
   for(const said of ['Invented example','We paid ourselves 5 USDT','Unaudited demo','Use only your own money',
     'BNB Chain and 1Click publish it','if you use a slot twice'])assert.ok(part.includes(said),said);
   assert.ok(text.includes('We invited the seller'));
+  assert.ok(text.includes('For freelancers'));
+  assert.ok(part.includes('reveal your Zcash address') && part.includes('shielded balance stays private'));
+  assert.ok(part.indexOf('Unaudited demo')<part.indexOf('id="practice-start"'));
+  assert.ok(part.indexOf('id="practice-start"')<part.indexOf('id="replay-start"'));
   assert.ok(part.indexOf('Unaudited demo')<part.indexOf('id="replay-start"'));
   const app=read('app.js');
   assert.equal(AUTO.sentAt-AUTO.paidAt,15);

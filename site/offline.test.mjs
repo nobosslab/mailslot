@@ -32,6 +32,8 @@ class Element {
   constructor() {
     this.dataset = {}; this.style = {}; this.value = ''; this.listeners = {}; this.children = [];
     this.hidden = false; this.disabled = false;
+    const tokens = new Set();
+    this.classList = { add: name => tokens.add(name), remove: name => tokens.delete(name), contains: name => tokens.has(name) };
   }
   setAttribute(name, value) { this[name] = name === 'hidden' ? true : value; }
   get textContent() { return this.children.map((x) => x.textContent ?? x).join(''); }
@@ -39,7 +41,7 @@ class Element {
   append(...children) { this.children.push(...children); }
   prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) { this.children = children; }
-  addEventListener(event, fn) { this.listeners[event] = fn; }
+  addEventListener(event, fn) { (this.listeners[event] ??= []).push(fn); }
   scrollIntoView() {}
   focus() {}
   find(id) {
@@ -56,6 +58,8 @@ function page(options = {}) {
   for (const [, attrs, id, text] of (options.checks ? checks : html).matchAll(/<[a-z0-9]+\b([^>]*?\bid="([^"]+)"[^>]*)>([^<]*)/g)) {
     const e = new Element(); e.id = id; e.textContent = text.trim();
     e.value = /\bvalue="([^"]*)"/.exec(attrs)?.[1] ?? '';
+    e.defaultValue = e.value;
+    if (id === 'once-coin') e.value = 'USDT';
     e.hidden = /\bhidden\b/.test(attrs); e.disabled = /\bdisabled\b/.test(attrs);
     // The local page moves the public receipt behind the invoice.
     e.before = node => {
@@ -70,7 +74,7 @@ function page(options = {}) {
   const fire = async (id, event = 'click') => {
     assert.ok(el(id)?.listeners[event], `missing ${event} handler on ${id}`);
     assert.ok(!el(id).disabled, `${id} is disabled`);
-    await el(id).listeners[event]({ preventDefault() {} });
+    for (const fn of el(id).listeners[event]) await fn({ preventDefault() {} });
     await setImmediate(); // allow async work started by submit handlers to settle
   };
   const type = (id, value) => { el(id).value = value; return fire(id, 'input'); };
@@ -130,7 +134,26 @@ function page(options = {}) {
   return { el, type, fire, wallet, quotes, calls, slots, index: id => root.children.indexOf(el(id)) };
 }
 
-test('the public page leads with the receipt and localhost leads with the invoice', () => {
+test('practice edits one draft using the invoice limits, without a wallet, quote or slot', async () => {
+  const { fire, el, type, quotes, calls, wallet, slots } = page({ host: 'mailslot.test' });
+  assert.equal(page().el('practice-start').hidden, true);
+  assert.equal(el('practice-start').hidden, false);
+  await fire('practice-start');
+  assert.equal(el('practice-line').textContent, '5 USDT');
+  await type('once-amount', '25.000001');
+  assert.ok(el('practice-line').classList.contains('invalid'));
+  assert.match(el('practice-line').textContent, /between 2 and 25/);
+  await type('once-amount', '3.500000');
+  el('once-coin').value = 'USDC';
+  await fire('once-coin', 'change');
+  await fire('practice-start');
+  assert.equal(el('practice-line').textContent, '3.5 USDC');
+  assert.equal(el('practice-line').classList.contains('invalid'), false);
+  assert.ok(el('once-arm').disabled && el('once-terms').hidden && el('once-share').hidden);
+  assert.deepEqual([quotes, calls, wallet, slots], [[], [], [], []]);
+});
+
+test('the public page leads with practice and replay, localhost leads with the invoice', () => {
   const web = page({ host: 'mailslot.test' });
   const local = page();
   for (const { index } of [web, local]) {

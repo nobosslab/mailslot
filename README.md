@@ -1,10 +1,12 @@
 # Mailslot
 
-**Get paid on BNB Chain. Hold shielded ZEC.** Say several clients pay you in USDT on BNB Chain. With an ordinary wallet, each of them can open a block explorer and read your balance and the other payments. With Mailslot your client pays an ordinary BNB Chain address. A few minutes later the money is ZEC in your own wallet, inside Zcash's shielded pool. Strangers cannot read that balance. Our 5 USDT test cost about 5% before gas, and we estimated about 2% on 25 USDT.
+**Invoice in USDT. Hold shielded ZEC.** A freelancer gives a client a BNB Chain invoice address. After payment, Mailslot can forward USDT or USDC for a swap into the freelancer’s shielded Zcash wallet.
+
+**[Make a practice invoice](https://nobosslab.com/mailslot/)** without a wallet. Start with 5 USDT, change the amount or coin and see the client’s total. The example has no payment address. A separate **Preview swap costs** button sends the amount, coin and our example addresses to 1Click.
 
 **[Replay a real invoice in 40 seconds](https://nobosslab.com/mailslot/#replay)** or [watch the film](https://nobosslab.com/mailslot/film.mp4), 2:15. It steps through our 5 USDT invoice of December 28, 2026, links every transaction and ends on the wallet screen. Our own money, and we played both sides. On December 29 [another shop used the automatic receiver](https://nobosslab.com/mailslot/#report) for its own invoice. We had invited it, and we were the customer.
 
-**What a stranger can still learn.** The payment, your Zcash address, your backup address and how much ZEC entered the pool. They cannot read your shielded balance, or what you pay from it to another shielded address. [Why not just use Shield, Receive in NoirWallet?](https://nobosslab.com/mailslot/#why-noir)
+**What stays public.** BNB Chain shows the payment and your backup address. The transfer and 1Click reveal your Zcash address. People can also see how much ZEC entered the pool. Your shielded balance and later shielded-to-shielded payments stay private. [Why not just use Shield, Receive in NoirWallet?](https://nobosslab.com/mailslot/#why-noir)
 
 **A demonstration, not ready to hold other people's money.** That is the verdict of [our own second review](REVIEW-V2-2026-12-24.md). There has been no outside audit. In four examples our review estimated that a forwarder could keep about 2.2 to 2.4 percent. We have no live confirmation of that fee. Try a small sum of your own first. Anyone who controls the backup can take the slot balance.
 
